@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="200" height="280">
+  <circle cx="0" cy="166" r="113" fill="#ef7c7c"/>
+  <circle cx="108" cy="91" r="57" fill="#212225"/>
+  <clipPath id="overlap"><circle cx="0" cy="166" r="113"/></clipPath><g clip-path="url(#overlap)"><circle cx="108" cy="91" r="57" fill="#f8f9f8"/></g>
+  <circle cx="109" cy="92" r="83" fill="none" stroke="#212225" stroke-width="3"/>
+  <circle cx="164" cy="200" r="11" fill="#ef7c7c"/>
+</svg>

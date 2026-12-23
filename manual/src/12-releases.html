@@ -1,0 +1,165 @@
+<section class="chapter" id="ch-releases">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part V · Chapter 14</div>
+    <h1>Versioning, releases and contributing</h1>
+    <p class="chapter-lede">Every project follows Semantic Versioning from 0.1.0, verifies tags against VERSION, publishes checksummed artifacts and documents how an installed build relates to the source it was built from.</p>
+  </div>
+
+  <h2>Semantic Versioning policy</h2>
+  <p>Fresco, Fresco Script and the plugin catalog use Semantic Versioning 2.0.0 with tags of the form <code>vMAJOR.MINOR.PATCH</code>. The same version appears in <code>VERSION</code>, the workspace or crate manifest, the release tag and the matching <code>CHANGELOG.md</code> heading. Release workflows reject a tag that does not equal <code>vVERSION</code>.</p>
+  <table>
+    <thead><tr><th>Change</th><th>Version part</th><th>Examples</th></tr></thead>
+    <tbody>
+      <tr><td>Incompatible public change</td><td><strong>MAJOR</strong></td><td>Removing or renaming a portable Fresco Script procedure, changing a public AI workflow form or crate API, breaking a documented plugin API.</td></tr>
+      <tr><td>Backward-compatible addition</td><td><strong>MINOR</strong></td><td>New Fresco command or setting, AI workflow standard-library module or macro, Fresco Script module or procedure, plugin capability or host operation.</td></tr>
+      <tr><td>Backward-compatible fix</td><td><strong>PATCH</strong></td><td>Bug fixes, diagnostics, documentation and behavior corrections that preserve the documented interface.</td></tr>
+      <tr><td>Pre-release or build metadata</td><td><strong>Suffix</strong></td><td><code>0.2.0-rc.1</code> sorts before <code>0.2.0</code>; <code>+build</code> metadata does not change precedence.</td></tr>
+    </tbody>
+  </table>
+
+  <table class="compact">
+    <thead><tr><th>Project</th><th>Compatibility surface</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Fresco</strong></td><td>One self-contained binary and Rust workspace. Public CLI commands, settings, plugin API 1 and built-in behavior follow SemVer. Release notes and changelog identify user-facing additions, fixes and compatibility notes.</td></tr>
+      <tr><td><strong>Fresco Script</strong></td><td>The <code>fresco-script</code> crate and <code>fresco-script</code> CLI follow SemVer; requires Rust 1.89 or newer. Crate exports <code>PACKAGE_VERSION</code> and <code>STDLIB_VERSION</code> from <code>fresco_script::version</code>, both 0.1.0. The included AI engine under <code>engine/</code> is exposed as <code>fresco_script::ai</code>; language changes update the engine, tests and documentation together. Removals or renames from the portable surface are major; additive modules or procedures are minor; compatible fixes and docs are patch.</td></tr>
+      <tr><td><strong>Plugins</strong></td><td>Each manifest declares <code>(version "0.1.0")</code>. Versions follow SemVer with optional suffixes; manifests without a declaration parse as 0.1.0. The host records deterministic <code>ks-</code> fingerprints across updates, approved self-rewrites and rollback. Self-rewrite candidates must advance version strictly; explicit <code>fresco plugin update</code> accepts any valid version, including an operator-requested rollback.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Current releases: 0.1.0</h2>
+  <p>All projects start their public history at <code>0.1.0</code>, published on 2026-12-20 under tag <code>v0.1.0</code>. Fresco bundles Fresco Script, including its typed AI workflow engine, in one binary, while the standalone Fresco Script repository remains independently versioned and updated. Updating Fresco updates the embedded runtime together; it never rewrites the standalone repository.</p>
+
+  <figure>
+    <div class="diagram dark">
+      <div class="diagram-label">Figure 14.1 · Release train for 0.1.0</div>
+      <div class="timeline" style="border-color:#5a5d60;">
+        <div class="point"><b>Fresco</b><span>0.1.0 · v0.1.0</span><p>Binary, architecture PDF, source. Includes the Fresco Script runtime and typed AI workflow engine, plugins, Portfolio, computer control and updates.</p></div>
+        <div class="point"><b>Fresco Script</b><span>0.1.0 · v0.1.0</span><p><code>fresco-script</code> binary, source tarball, crate. Standalone Fresco Script runtime, embedded AI workflow engine under <code>engine/</code>, type/category/cost checker, typed regions, 68 embedded standard modules, OS host, versioning and embedding API.</p></div>
+        <div class="point"><b>Plugins</b><span>0.1.0 each</span><p>Catalog archive with 30 plugin folders, each declaring version 0.1.0 in its manifest; eleven are bundled defaults in a fresh Fresco project.</p></div>
+      </div>
+    </div>
+    <figcaption><b>Figure 14.1</b> One release date, independent repositories. Version and release claims follow each repository's <code>VERSION</code>, <code>CHANGELOG.md</code> and GitHub Release.</figcaption>
+  </figure>
+
+  <h2>0.1.0 artifacts and installation</h2>
+  <table>
+    <thead><tr><th>Project</th><th>Release artifacts</th><th>Install from source or tag</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Fresco</strong></td><td><code>fresco-0.1.0-&lt;target&gt;</code> and <code>.sha256</code> for Linux x86_64/aarch64 GNU, macOS x86_64/Apple Silicon and Windows x86_64; architecture PDF and checksum.</td><td><code>git checkout v0.1.0</code>; <code>cargo install --path . --locked --features visual</code>, or without <code>visual</code> for terminal only.</td></tr>
+      <tr><td><strong>Fresco Script</strong></td><td><code>fresco-script-0.1.0-&lt;target&gt;</code> and <code>.sha256</code>; <code>fresco-script-0.1.0-source.tar.gz</code> and checksum.</td><td><code>git checkout v0.1.0</code>; <code>cargo install --path . --locked --bin fresco-script</code>; includes the AI engine under <code>engine/</code>.</td></tr>
+      <tr><td><strong>Plugins</strong></td><td><code>fresco-plugins-0.1.0.zip</code> and <code>.sha256</code>; 30 plugin folders with versioned manifests (eleven bundled defaults).</td><td>Clone or download the catalog; install files or directory projects with <code>fresco plugin install</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock long">
+        <span class="label">sh · reproducible install at tag v0.1.0</span>
+        <pre><code>git clone https://github.com/fmzbl/fresco.git
+cd fresco &amp;&amp; git checkout v0.1.0
+cargo install --path . --locked --features visual
+fresco --version
+
+git clone https://github.com/fmzbl/fresco-script.git
+cd fresco-script &amp;&amp; git checkout v0.1.0
+cargo install --path . --locked --bin fresco-script
+fresco-script --version
+</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>Verify downloads against their checksum file before use, for example:</p>
+      <div class="codeblock">
+        <span class="label">sh · checksum verification</span>
+        <pre><code>sha256sum -c fresco-0.1.0-x86_64-unknown-linux-gnu.sha256
+sha256sum -c fresco-script-0.1.0-x86_64-unknown-linux-gnu.sha256</code></pre>
+      </div>
+      <p>The site installers at <code>https://fmzbl.com/install/</code> build from the default branch and track current source. For automated environments, pin a tag or checksum. Native Fresco desktop builds on Ubuntu or Debian need the GTK, XCB, xkbcommon, OpenSSL, Mesa and <code>pkg-config</code> packages listed in the repository README.</p>
+      <p>If prose describes something the installed build lacks, check <code>--version</code> and <code>CHANGELOG.md</code>. A standalone <code>fresco-script</code> from a different tag can differ from the Fresco Script version embedded in <code>fresco</code>.</p>
+    </div>
+  </div>
+
+  <h2>What shipped in 0.1.0</h2>
+  <div class="grid2 gap-s">
+    <div class="cards" style="display:block;">
+      <div class="card" style="margin-bottom:3mm;">
+        <span class="tag">Fresco 0.1.0</span>
+        <h4>HIGHLIGHTS</h4>
+        <p>Terminal and visual apps; AgentCore agent loop; Portfolio and Scheduler; deterministic Fresco Script AI runs and canvas; plugins with capabilities, directory projects, reviewed self-rewrites and provenance; computer control with consent and audit; browser, Telegram and bundled knowledge; Fresco Script configuration scripts; self-update with verification, rollback, channels and history; release QA and community files.</p>
+      </div>
+    </div>
+    <div class="cards" style="display:block;">
+      <div class="card" style="margin-bottom:3mm;">
+        <span class="tag">Fresco Script 0.1.0</span>
+        <h4>HIGHLIGHTS</h4>
+        <p>Standalone <code>fresco-script</code> binary and compatibility alias; multi-line REPL, inline eval, check, typecheck and provenance fingerprints; Fresco Script language with macros, records, pattern matching, ports, regex, CSV, statistics and modern forms; embedded typed AI workflow engine with exact numeric plane, mediator squares, deterministic mediation, symbolic memory, memdex, structural context selection, learned functions, <code>ai-types</code> regions, type/category/cost checker and ModelHost host contract; 68 embedded modules including the extended data/AI/automation library, pure Fresco system library and graphics core in Fresco; module graph with content fingerprints and resolver confinement; capability-checked OS host; Rust embedding API and replaceable engine; SemVer, fingerprints, provenance and transactional revision history.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Plugins 0.1.0</span>
+        <h4>CATALOG</h4>
+        <p>30 versioned plugins spanning routing, release tracking, live monitoring, Git checks, dependency analysis, CI planning, cellular automata, incident response, invoices, work requests, shift reports, reviewed self-rewrites and multi-file UI showcases. All run locally without a model or account where the hook is pure.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>Testing and quality tools</h2>
+  <table class="compact">
+    <thead><tr><th>Tool or area</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>scripts/test</code> / <code>fresco-testbed</code></td><td>Bootstraps from rustc and compiles a std-only crate that builds private temporary homes, configuration, process registries, loopback HTTP stubs, PTY fixtures and disposable Xvfb displays with managed child cleanup. Tests never touch a real <code>~/.fresco</code>, installed binaries or live providers.</td></tr>
+      <tr><td><code>fresco-qa</code></td><td>Runs sandboxed Cargo tests and declarative scenarios, audits documentation links, anchors, commands, claims and Cargo recipes, checks vendored Fresco Script drift, optional coverage, release metadata and offline AI evals.</td></tr>
+      <tr><td><code>fresco-qa eval</code></td><td>Runs structured JSON suites against a scripted loopback provider, verifying tool dialects, streaming, failures, usage, redaction and files without paid model calls. Live judge grading is opt-in and budgeted.</td></tr>
+      <tr><td>Fresco Script checks</td><td>Format, check all targets, clippy with warnings denied, tests, standalone CLI and workspace copy, plus Rust metadata tests and doctests. No Python tooling is required in the repositories' maintenance paths.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Documentation sources and the public website</h2>
+  <p>Documentation is versioned beside the code. This manual is a synthesis of those sources, prepared as an independent PDF in the FMZBL Studio filesystem workspace. The public site is static HTML, CSS and JavaScript with no build step; its pages are maintained directly and kept in step with the repositories.</p>
+  <table class="compact">
+    <thead><tr><th>Source</th><th>Location and role</th></tr></thead>
+    <tbody>
+      <tr><td><strong>This manual source</strong></td><td><code>~/fmzbl/manual/src/</code> (<code>style.css</code> and numbered HTML fragments), assembled by <code>~/fmzbl/manual/build.sh</code> with WeasyPrint. The PDF is the deliverable next to the source folder.</td></tr>
+      <tr><td><strong>Fresco long-form handbook source</strong></td><td><code>fresco/docs/handbook/</code> contains Markdown chapters, <code>layout.html</code>, <code>print.css</code>, <code>chapters.lua</code> and <code>build.sh</code> (Pandoc 3 plus WeasyPrint) producing <code>Fresco-Scheduler.pdf</code>. It is the existing handbook build in the Fresco repository.</td></tr>
+      <tr><td><strong>Fresco docs</strong></td><td><code>fresco/docs/</code> holds the authoritative guides for architecture, agents, Fresco Script AI workflows, plugins, configuration, computer control, updates, testing and more. <code>fresco-qa doc</code> audits them.</td></tr>
+      <tr><td><strong>Fresco Script docs</strong></td><td><code>fresco-script/README.md</code>, <code>fresco-script/docs/</code> (reference, architecture, cookbook, versioning) and <code>fresco-script/engine/</code> cover the Fresco Script runtime, typed AI workflow engine, checks and embedding, with examples under <code>examples/</code>.</td></tr>
+      <tr><td><strong>Public website</strong></td><td><code>fmzbl.github.io/</code> portfolio pages <code>index.html</code>, <code>about.html</code>, <code>firm.html</code> and <code>open-source.html</code>, plus styles, fonts and local screenshots. Product documentation pages now live under <code>docs/website/</code> in the Fresco and Fresco Script repositories; <code>tools/package.py</code> builds the distributable site ZIP from an explicit file list.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <span class="kicker">Keeping website and manual sections in step</span>
+    <p>The website does not generate product documentation pages. Product docs live under <code>docs/website/</code> in the Fresco and Fresco Script repositories. For the Fresco repository's own handbook PDF, edit the Markdown chapters under <code>fresco/docs/handbook/</code> and rebuild with its <code>build.sh</code>. This manual's HTML fragments are structured by the same chapter order and can serve as a drafting source for either destination.</p>
+  </div>
+
+  <h2>Contributing and source</h2>
+  <div class="callout neutral">
+    <span class="kicker">Working in the repositories</span>
+    <p>Each project keeps its own <code>CONTRIBUTING.md</code>, <code>SECURITY.md</code> and changelog; read those documents in the repository before changing language, host or plugin behavior. Fresco updates settings once in <code>fresco_core::config</code>; Fresco Script keeps crate metadata, stdlib versions, AI engine tests and documentation aligned.</p>
+  </div>
+
+  <div class="callout neutral">
+    <span class="kicker">Reporting and security</span>
+    <p>Bug reports are most useful with the revision, platform, interface, minimal reproduction and expected result. Each repository publishes <code>SECURITY.md</code> with its trust model and disclosure guidance. Review program source and tool permissions before granting access; security fixes target the <code>main</code> branch.</p>
+  </div>
+</section>
+
+<section class="back">
+  <div>
+    <div class="cover-brand"><img src="assets/logos/mark.svg" alt=""><span>FMZBL Studio / Open Source</span></div>
+    <h1>Read the source.<br>Inspect the run.<br>Keep the decision.</h1>
+    <p class="lede">Fresco Script and Fresco are open source projects for building workflow-shaped AI systems with visible structure and explicit authority.</p>
+  </div>
+  <div>
+    <div class="back-grid">
+      <div><h4>FRESCO SCRIPT</h4><p>Full Fresco Script and typed AI workflow language, <code>fresco-script</code> CLI, type/category/cost checker and embeddable engine with capability-checked hosts.</p></div>
+      <div><h4>FRESCO</h4><p>Terminal and desktop workspace for agents, Portfolio, Fresco Script AI runs, plugins, computer control and updates.</p></div>
+      <div><h4>THIS MANUAL</h4><p>Edition 0.1.0 · December 2026. Built from the public repositories at the 0.1.0 release line.</p></div>
+    </div>
+    <div class="back-foot" style="margin-top:10mm;">
+      <span>github.com/fmzbl · fmzbl.com</span>
+      <span>Fresco Script · Fresco · Plugins 0.1.0</span>
+    </div>
+  </div>
+</section>
+</body>
+</html>

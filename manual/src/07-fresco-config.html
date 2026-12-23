@@ -1,0 +1,179 @@
+<section class="chapter" id="ch-fresco-config">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part III · Chapter 09</div>
+    <h1>Configuration, storage and updates</h1>
+    <p class="chapter-lede">Fresco keeps one persistent non-secret config, a private credential store and explicit per-run layers. Updates check and notify by default, verify checksums, stage atomically and keep a rollback binary.</p>
+  </div>
+
+  <h2>Configuration model</h2>
+  <p>The persistent configuration lives at <code>$XDG_CONFIG_HOME/fresco/config</code> or <code>~/.config/fresco/config</code>. Fresco writes a self-documenting file with every documented default on first run and never rewrites an existing file silently when new settings appear. <code>/config restore</code> or visual Settings restore defaults on request. The terminal <code>/config</code> editor preserves comments and ordering; visual Settings shows every key with type, default, behavior, example, dirty state and file path.</p>
+
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 9.1 · Effective precedence</div>
+      <div class="flow">
+        <div class="node graphite"><span class="tag">Highest</span><b>Typed command flags</b>For one <code>fresco script run</code>, flags take precedence.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Program</span><b><code>config.fsct</code></b>Beside the program; run options and variables.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Process</span><b>Environment exports</b>Explicit shell exports and host variables.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Defaults file</span><b><code>settings.env</code></b>Variables-only defaults beside a program; yields to environment.</div>
+        <div class="arrow">→</div>
+        <div class="node soft"><span class="tag">Persistent</span><b><code>fresco/config</code></b>Seeds missing uppercase environment variables at startup.</div>
+        <div class="arrow">→</div>
+        <div class="node soft"><span class="tag">Lowest</span><b>Documented default</b>Built into the binary and generated config.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 9.1</b> Ordinary startup resolves uppercase settings as environment, then <code>fresco/config</code>, then default. A Fresco Script AI run inserts <code>config.fsct</code>, <code>settings.env</code> and typed flags into that order.</figcaption>
+  </figure>
+
+  <p>Lowercase editor preferences such as <code>theme</code> and <code>vim_mode</code> stay file-backed and are not exported as environment variables. Provider and search keys are never written to <code>fresco/config</code>; they live in an owner-only credentials store and can be set with <code>fresco auth</code>, <code>/auth</code> or Settings. Telegram keeps its own owner-only JSON file.</p>
+
+  <h2>Selected persistent settings</h2>
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>theme</code></td><td><code>dark</code></td><td>Shared terminal and visual palette: <code>dark</code> or <code>light</code>. Text and structure stay achromatic; semantic states carry hue.</td></tr>
+      <tr><td><code>vim_mode</code></td><td><code>false</code></td><td>Default Vim-style bindings for newly opened Fresco Script AI editors.</td></tr>
+      <tr><td><code>FRESCO_MODEL</code></td><td><code>sim</code></td><td>Provider/model binding shared by chat, agents, conclaves and Fresco Script AI prompts. May name a role alias such as <code>role:expert</code>.</td></tr>
+      <tr><td><code>FRESCO_THINK</code></td><td><code>off</code></td><td>Reasoning effort: <code>off</code>, <code>on</code>, <code>low</code>, <code>medium</code>, <code>high</code> or <code>max</code>. Reasoning and answer share one token budget.</td></tr>
+      <tr><td><code>FRESCO_ORCHESTRATION</code></td><td><code>true</code></td><td>Whether Fresco Script AI runs and symbol stacks are composed as a Fresco Script AI program before running. Chat is composed regardless.</td></tr>
+      <tr><td><code>FRESCO_ORCHESTRATION_LEVEL</code></td><td><code>escalate</code></td><td>How much orchestration machinery runs: <code>escalate</code>, <code>panel</code>, <code>full</code>, <code>adaptive</code> or <code>generative</code>.</td></tr>
+      <tr><td><code>FRESCO_ORCHESTRATION_ATTEMPTS</code></td><td><code>2</code></td><td>Independent attempts for panel/full depth before a judge picks one. Ignored at adaptive depth.</td></tr>
+      <tr><td><code>FRESCO_AI_MAX_CONCURRENCY</code></td><td><code>4</code></td><td>Parallel branch limit. Set to 1 to serialize branches sharing a local inference server.</td></tr>
+      <tr><td><code>FRESCO_PROCESSES_DIR</code></td><td><code>~/.fresco/processes</code></td><td>Registry records and logs for detached runs.</td></tr>
+      <tr><td><code>FRESCO_MEMORY_FIRST</code></td><td>enabled</td><td>Memdex observation cache can reuse unchanged read-only command or file results across turns; <code>0</code> disables.</td></tr>
+      <tr><td><code>FRESCO_SEARCH_RESULTS</code></td><td><code>8</code></td><td>Number of search results shown to an agent; <code>0</code> keeps provider count.</td></tr>
+      <tr><td><code>FRESCO_BROWSER_VISIBLE</code></td><td><code>false</code></td><td>Open a window when a page needs rendering; headless stays the default.</td></tr>
+      <tr><td><code>FRESCO_CATALOG</code></td><td>active project</td><td>Selects the project Catalog root used by plugins and project sessions.</td></tr>
+      <tr><td><code>FRESCO_TEST_SANDBOX</code></td><td>unset</td><td>Set by the test launcher to isolate tests from real configuration, updates and installs.</td></tr>
+    </tbody>
+  </table>
+  <p class="table-note">Other documented groups include agent working limits, panel and scheduling, Fresco Script AI runtime budgets, storage and retention, diagnostics, and environment-only transport values. <code>fresco config list</code> is authoritative for the installed build.</p>
+
+  <h2>Storage map</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <table class="compact">
+        <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>~/.config/fresco/config</code></td><td>Persistent non-secret settings.</td></tr>
+          <tr><td><code>~/.config/fresco/credentials</code></td><td>Owner-only provider and search keys.</td></tr>
+          <tr><td><code>~/.config/fresco/telegram/</code></td><td>Private bot configuration and state.</td></tr>
+          <tr><td><code>$FRESCO_HOME</code> (default <code>~/.fresco</code>)</td><td>Update state, symbols, ai collection cache and session space.</td></tr>
+          <tr><td><code>~/.fresco/processes/</code></td><td>Detached run records and logs.</td></tr>
+          <tr><td><code>~/.fresco/browser/</code></td><td>Pinned provisioned browser with an empty profile per run.</td></tr>
+          <tr><td><code>~/.fresco/symbols/</code></td><td>Saved Fresco Script AI programs importable by name.</td></tr>
+          <tr><td><code>&lt;project&gt;/.catalog/</code></td><td>Project-scoped session state, Agent project files and plugin registry.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <p>Tests and development launchers use private temporary homes, configuration and process registries. <code>FRESCO_TEST_SANDBOX</code> suppresses automatic update checks, configuration scripts and actual update replacements so a test never touches a real <code>~/.fresco</code> or installed binary.</p>
+      <p>Adapters and providers are configured through settings and credentials, not hidden state. Chat, Scheduler and worker runs record their journal, narration and traces alongside sessions so the terminal and desktop app can inspect the same history.</p>
+    </div>
+  </div>
+
+  <h2>Updates: check, verify, install, roll back</h2>
+  <p>Fresco ships a single self-contained binary. Fresco Script AI and the Fresco Script engine are compiled into it from the vendored or workspace sources, so updating Fresco updates those runtimes, the plugin host and built-in behavior together. Fresco Script AI, Fresco Script and the plugin catalog remain independently versioned and manually updated; Fresco never runs a background job that updates another repository.</p>
+
+  <figure>
+    <div class="diagram dark">
+      <div class="diagram-label">Figure 9.2 · Default update behavior</div>
+      <div class="flow">
+        <div class="node accent"><span class="tag">Interactive start</span><b>Schedule detached check</b>After configuration loads. Never blocks startup or fails a command.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Throttle</span><b>State cache</b>Success reused for 24 h; failed fetch waits 30 min. State lives at <code>$FRESCO_HOME/update-state.json</code>.</div>
+        <div class="arrow">→</div>
+        <div class="node soft"><span class="tag">Newer release</span><b>One-line notice</b>Shown once per version, recorded in status and posted best-effort to the Scheduler upward inbox. No model call.</div>
+        <div class="arrow">→</div>
+        <div class="node graphite"><span class="tag">Decision</span><b>Operator installs</b><code>fresco update install</code>, unless <code>FRESCO_UPDATE_AUTO_INSTALL=true</code> is explicitly opted in.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 9.2</b> Fresco is notify-only by default. Automatic checks and notifications are skipped in tests, CI, non-TTY pipes and explicit update, Telegram, plane, bootstrap, rebuild and app commands.</figcaption>
+  </figure>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock long">
+        <span class="label">sh · check, install and roll back</span>
+        <pre><code>fresco --version
+fresco update status
+fresco update check
+fresco update check --force
+fresco update install --dry-run
+fresco update install
+fresco update rollback --dry-run
+fresco update rollback
+fresco update history
+fresco update state</code></pre>
+      </div>
+    </div>
+    <div>
+      <p><code>fresco update</code> shows status. <code>status</code>, <code>history</code> and <code>state</code> are local and offline. <code>check</code> uses the TTL cache unless <code>--force</code> or <code>--now</code> is given and reports <code>up-to-date</code>, <code>update-available</code>, <code>older</code> or <code>no-release</code> plus cache or network source and release URL. Exit codes are 0 success, 1 update failure and 2 usage error.</p>
+      <p>Convenience switches persist validated config keys: <code>fresco update enable|disable</code>, <code>notify on|off</code>, <code>auto-install on|off</code>, <code>channel stable|prerelease</code>.</p>
+    </div>
+  </div>
+
+  <h2>Installation verification pipeline</h2>
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 9.3 · Safe replacement order</div>
+      <div class="flow">
+        <div class="node"><span class="tag">1 · Refuse sandbox</span><b>Never under test sandbox</b>Actual install and rollback refuse while <code>FRESCO_TEST_SANDBOX</code> is set.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">2 · Select</span><b>Feed and asset</b>Choose current target binary and <code>.sha256</code>. Reject missing checksum, non-HTTP URL, userinfo URL, oversize metadata or downloads.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">3 · Verify</span><b>SHA-256 in constant time</b>Bounded download. Std-only FIPS 180-4 implementation. Mismatch writes nothing.</div>
+        <div class="arrow">→</div>
+        <div class="node accent"><span class="tag">4 · Stage</span><b>Private temp plus smoke test</b>Executable private file beside target. Run <code>--version</code> with timeout; must identify Fresco and expected version.</div>
+        <div class="arrow">→</div>
+        <div class="node graphite"><span class="tag">5 · Swap</span><b>Backup and atomic rename</b>Copy old to <code>path.previous</code>, rename staged into place, record history. Failure leaves old binary intact.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 9.3</b> Rollback smoke-tests <code>.previous</code>, swaps it in and keeps the replaced binary as the new <code>.previous</code>. History records from/to versions, target, asset, checksum, timestamp and status.</figcaption>
+  </figure>
+
+  <p>Downloads are bounded: feeds at 2 MiB, binaries at 256 MiB, requests timed by <code>FRESCO_UPDATE_TIMEOUT_S</code> (15 s default). The release feed parser accepts a single GitHub release object, an array or <code>{"releases":[...]}</code>; draft releases are ignored and tags must be valid SemVer. Requests carry a Fresco user agent and no credentials or cookies. Read-only installations report the path and suggest <code>cargo install --path . --locked</code> or a manual copy. On Linux, a running process whose executable reports a <code>(deleted)</code> suffix targets the real path; on Windows a locked executable reports manual instructions.</p>
+
+  <h2>Update settings</h2>
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Default</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>FRESCO_UPDATE_CHECK</code></td><td><code>true</code></td><td>Master switch for automatic checks, notifications and opt-in auto-install. Manual commands still work when off.</td></tr>
+      <tr><td><code>FRESCO_UPDATE_STARTUP_CHECK</code></td><td><code>true</code></td><td>Schedule the non-blocking startup check in interactive sessions.</td></tr>
+      <tr><td><code>FRESCO_UPDATE_NOTIFY</code></td><td><code>true</code></td><td>Show and record the one-time notification for a newer release.</td></tr>
+      <tr><td><code>FRESCO_UPDATE_CHANNEL</code></td><td><code>stable</code></td><td><code>stable</code> or opt-in <code>prerelease</code> channel.</td></tr>
+      <tr><td><code>FRESCO_UPDATE_INTERVAL_H</code></td><td><code>24</code></td><td>Hours a successful cached check stays fresh (1 to 720).</td></tr>
+      <tr><td><code>FRESCO_UPDATE_FAILURE_BACKOFF_MIN</code></td><td><code>30</code></td><td>Minutes before retrying a failed automatic check (1 to 1440).</td></tr>
+      <tr><td><code>FRESCO_UPDATE_TIMEOUT_S</code></td><td><code>15</code></td><td>HTTP timeout for feed, checksum and binary requests (1 to 120).</td></tr>
+      <tr><td><code>FRESCO_UPDATE_AUTO_INSTALL</code></td><td><code>false</code></td><td>Explicit opt-in for an eligible interactive startup check to install after verification; refused in tests, CI, pipes and TUI startup.</td></tr>
+      <tr><td><code>FRESCO_UPDATE_FEED_URL</code></td><td>empty</td><td>Optional <code>http://</code> or <code>https://</code> feed override, with no credentials in the URL.</td></tr>
+      <tr><td><code>FRESCO_UPDATE_REPO</code></td><td><code>fmzbl/fresco</code></td><td>Repository used for the default GitHub Releases feed and release page.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Channels and release assets</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <p><strong>Stable</strong> is the default. It admits only final releases and reads the latest stable GitHub Release. <strong>Prerelease</strong> is opt-in and admits tags such as <code>v0.2.0-rc.1</code>, selecting the highest SemVer from the feed. Build metadata does not outrank a final release with the same core version, and a pre-release sorts before its corresponding final. No pre-release is published for 0.1.0.</p>
+      <p>The default stable feed is <code>https://api.github.com/repos/fmzbl/fresco/releases/latest</code>; the prerelease feed lists up to 30 releases. Override with <code>FRESCO_UPDATE_FEED_URL</code> for mirrors or loopback test stubs, or set <code>FRESCO_UPDATE_REPO</code> to another repository. Changing channel or feed invalidates the cache.</p>
+      <p>Fresco Script AI, Fresco Script and the plugin catalog publish only stable releases and have no updater channel. Update them manually by fetching a release asset or tag, then rebuilding or copying the binary. Plugins with <code>(capability rewrite)</code> follow their separate reviewed revision flow.</p>
+    </div>
+    <div>
+      <table class="compact">
+        <thead><tr><th>Target triple</th><th>Platform</th></tr></thead>
+        <tbody>
+          <tr><td><code>x86_64-unknown-linux-gnu</code></td><td>Linux x86_64 glibc</td></tr>
+          <tr><td><code>aarch64-unknown-linux-gnu</code></td><td>Linux aarch64 glibc</td></tr>
+          <tr><td><code>x86_64-apple-darwin</code></td><td>macOS x86_64</td></tr>
+          <tr><td><code>aarch64-apple-darwin</code></td><td>macOS Apple Silicon</td></tr>
+          <tr><td><code>x86_64-pc-windows-msvc</code></td><td>Windows x86_64</td></tr>
+          <tr><td>musl and Windows ARM64</td><td>Recognized by the updater when a release provides them</td></tr>
+        </tbody>
+      </table>
+      <p class="table-note">Asset names are raw binaries <code>fresco-&lt;version&gt;-&lt;target&gt;</code> (with <code>.exe</code> on Windows) and matching <code>.sha256</code> files containing a bare digest or checksum line naming the asset.</p>
+    </div>
+  </div>
+</section>

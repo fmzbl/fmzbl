@@ -1,0 +1,147 @@
+<section class="part">
+  <div class="part-top"><div class="part-num">Part V · Reference</div><div class="part-scope">Commands, settings, releases</div></div>
+  <div class="part-main">
+    <h1>Look it up.<br>Check the version.</h1>
+    <p class="part-lede">Consolidated command tables, configuration keys, versioning policy, 0.1.0 artifacts and the documentation map for keeping this manual and the public website in step.</p>
+  </div>
+  <div class="part-chapters"><span><b>13</b>Command and configuration reference</span><span><b>14</b>Versioning, releases and contributing</span></div>
+</section>
+
+<section class="chapter" id="ch-reference">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part V · Chapter 13</div>
+    <h1>Command and configuration reference</h1>
+    <p class="chapter-lede">A compact lookup for everyday commands across Fresco Script and Fresco, plus the environment variables, plugin capabilities and vocabulary used throughout this manual.</p>
+  </div>
+
+  <h2>Fresco Script AI checks</h2>
+  <table class="compact">
+    <thead><tr><th>Command or surface</th><th>Purpose</th><th>Needs provider</th></tr></thead>
+    <tbody>
+      <tr><td><code>fresco-script --typecheck FILE.fsct</code></td><td>Auto-detect Fresco Script with embedded <code>(ai-types ...)</code> and literal <code>(ai/typecheck "...")</code> regions, or a standalone typed AI workflow; check types, categories and cost.</td><td>No</td></tr>
+            <tr><td><code>fresco-script --safe --eval '(ai/typecheck "...")'</code></td><td>Pure binding returning the typecheck association list; works with no OS capability.</td><td>No</td></tr>
+      <tr><td><code>(import "std/ai")</code></td><td><code>ai-typecheck</code>, <code>ai-typecheck-ok?</code>, <code>ai-typecheck-diagnostics</code> and the <code>ai-types</code> macro.</td><td>No</td></tr>
+      <tr><td><code>(import (std graphics))</code></td><td>Build, query and render full Fresco graphics scenes; requires <code>graphics/*</code> bindings from a Fresco host. Snapshot writes need <code>graphics-write</code>.</td><td>No</td></tr>
+      <tr><td><code>(import (std fresco core))</code></td><td>Introspect and call the capability-checked Core Script API (<code>fresco/api</code>, <code>fresco/core</code>) in a Fresco host; core reads/writes need explicit grants.</td><td>No</td></tr>
+      <tr><td><code>fresco script check|tree|run|edit|canvas|resume</code></td><td>Fresco host workflow checks, runs with <code>--dry</code>, <code>--allow-tools</code>, <code>--auto</code>, <code>--think</code>, <code>--config</code>, checkpoints and resume.</td><td>Only real runs</td></tr>
+      <tr><td><code>fresco_script::ai</code></td><td>Rust API: <code>parse</code>, <code>format</code>, <code>orchestrate</code>, <code>solve_source</code>, <code>typecheck_source</code>, <code>check_categorical</code>.</td><td>No for checks</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Fresco command groups</h2>
+  <table class="compact">
+    <thead><tr><th>Command</th><th>What it covers</th></tr></thead>
+    <tbody>
+      <tr><td><code>fresco</code>, <code>fresco visual</code>, <code>fresco-visual program.fsct</code></td><td>Terminal app, native desktop app and opening a Fresco Script AI file directly.</td></tr>
+      <tr><td><code>fresco chat</code>, <code>fresco scheduler</code></td><td>Conversational turns and the Portfolio agent from the shell.</td></tr>
+      <tr><td><code>fresco auth &lt;provider&gt; &lt;key&gt;</code></td><td>Store provider credentials in the owner-only credential store.</td></tr>
+      <tr><td><code>fresco script check|tree|run|edit|canvas|resume</code></td><td>Workflow checks, runs with <code>--dry</code>, <code>--allow-tools</code>, <code>--auto</code>, <code>--think</code>, <code>--config</code>, checkpoints and resume.</td></tr>
+      <tr><td><code>fresco plugin ...</code></td><td>Scaffold, check, try, install, update, run, pipe, settings, events, schedules, revisions and rollback. Use <code>--global</code> for the shared scope.</td></tr>
+      <tr><td><code>fresco config ...</code></td><td><code>list</code>, <code>set</code>, <code>init</code>, <code>scripts</code> and restore workflows for settings and configuration scripts.</td></tr>
+      <tr><td><code>fresco script check|run|eval FILE</code></td><td>Run Fresco Script outside plugins with the general Fresco host.</td></tr>
+      <tr><td><code>fresco computer ...</code></td><td>Desktop observation and control under consent, <code>--json</code>, <code>--backend mock</code>, <code>--dry-run</code>.</td></tr>
+      <tr><td><code>fresco processes</code> (aliases <code>ps</code>, <code>jobs</code>)</td><td><code>run</code>, list, rename, <code>log</code>, <code>pause</code>, <code>resume</code>, <code>input</code>, <code>stop</code>, <code>forget</code>, <code>reap</code> for detached runs.</td></tr>
+      <tr><td><code>fresco catalog</code>, <code>fresco portfolio</code>, <code>fresco project</code></td><td>Inspect and change projects, Agents, rules, playbooks, memory and bootstrap; run the background host.</td></tr>
+      <tr><td><code>fresco update ...</code></td><td><code>status</code>, <code>check</code>, <code>install</code>, <code>rollback</code>, <code>history</code>, <code>state</code>, <code>enable|disable</code>, <code>notify</code>, <code>auto-install</code>, <code>channel</code>.</td></tr>
+      <tr><td><code>fresco telegram</code>, <code>fresco telegram visual</code></td><td>Configure and run the optional Telegram controller.</td></tr>
+      <tr><td><code>fresco-qa</code></td><td>Rust QA entry point: sandboxed Cargo tests, documentation, claims, Cargo recipes, drift checks, releases and offline evals.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Fresco Script CLI</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <table class="compact">
+        <thead><tr><th>Invocation</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>fresco-script FILE.fsct [ARG ...]</code></td><td>Run a script; arguments populate <code>args</code>.</td></tr>
+          <tr><td><code>fresco-script --check FILE.fsct</code></td><td>Parse, resolve modules and compile; no hook call.</td></tr>
+          <tr><td><code>fresco-script --eval EXPR [ARG ...]</code></td><td>Evaluate inline source.</td></tr>
+          <tr><td><code>fresco-script --repl</code></td><td>Interactive persistent runtime.</td></tr>
+          <tr><td><code>fresco-script --fingerprint FILE.fsct</code></td><td>Print provenance and content fingerprints.</td></tr>
+          <tr><td><code>fresco-script - [ARG ...]</code></td><td>Read source from stdin.</td></tr>
+          <tr><td><code>fresco-script --safe FILE.fsct</code></td><td>Run with no OS capabilities.</td></tr>
+          <tr><td><code>fresco-script --allow fs-read,net FILE.fsct</code></td><td>Grant an explicit capability subset.</td></tr>
+          <tr><td><code>fresco-script --timeout 10 FILE.fsct</code></td><td>Set the cooperative per-call deadline.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="codeblock">
+        <span class="label">sh · standalone installer and version checks</span>
+        <pre><code>curl -fsSL https://fmzbl.com/install/fresco.sh | sh
+curl -fsSL https://fmzbl.com/install/fresco-script.sh | sh
+
+fresco --version
+fresco-script --version</code></pre>
+      </div>
+      <p>The compatibility binary <code>fresco-script</code> accepts the same options and reports the invoked name in diagnostics. Version commands and repository <code>VERSION</code> files are the quickest way to confirm which release line is installed.</p>
+    </div>
+  </div>
+
+  <h2>Key environment and configuration variables</h2>
+  <table class="compact">
+    <thead><tr><th>Variable / key</th><th>Scope</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>FRESCO_HOME</code></td><td>Fresco paths</td><td>Default <code>~/.fresco</code>; update state, symbols, session space.</td></tr>
+      <tr><td><code>FRESCO_CATALOG</code></td><td>Fresco project</td><td>Selects the active project root and plugin registry scope.</td></tr>
+      <tr><td><code>FRESCO_SESSION_DIR</code></td><td>Fresco sessions</td><td>Overrides session storage; useful for isolated labs and tests.</td></tr>
+      <tr><td><code>FRESCO_PROCESSES_DIR</code></td><td>Detached runs</td><td>Registry and logs directory for <code>fresco processes</code>.</td></tr>
+      <tr><td><code>FRESCO_MODEL</code></td><td>All agents</td><td>Provider/model selector shared by chat, Scheduler, workers and Fresco Script AI.</td></tr>
+      <tr><td><code>FRESCO_THINK</code></td><td>Reasoning</td><td>Effort level <code>off</code>, <code>on</code>, <code>low</code>, <code>medium</code>, <code>high</code>, <code>max</code>.</td></tr>
+      <tr><td><code>FRESCO_AI_MAX_CONCURRENCY</code></td><td>Fresco Script AI branches</td><td>Maximum concurrent square branches; default 4, set 1 for a single local model server.</td></tr>
+      <tr><td><code>FRESCO_AI_CHECKPOINT</code>, <code>FRESCO_AI_INLET</code>, <code>FRESCO_AI_DIRECTIVE</code></td><td>Fresco Script AI run sidecars</td><td>Prompt journal, awaiting-input port and supervisor directives for hosted children.</td></tr>
+      <tr><td><code>FRESCO_PROGRAM_CONFIG</code></td><td>Fresco Script AI run</td><td>Override path to <code>config.fsct</code>, or <code>off</code> to ignore it.</td></tr>
+      <tr><td><code>FRESCO_AGENT_TURN_TOKENS</code></td><td>Agent turns</td><td>Metered provider per-turn ceiling; default 1,000,000; <code>0</code> disables.</td></tr>
+      <tr><td><code>FRESCO_AGENT_CONTEXT_BYTES</code></td><td>Agent context</td><td>Overrides derived byte limit for working history.</td></tr>
+      <tr><td><code>FRESCO_STREAM</code>, <code>FRESCO_STREAM_IDLE_S</code></td><td>Providers</td><td>Disable streaming with <code>0</code>; set idle timeout in seconds (default 180).</td></tr>
+      <tr><td><code>FRESCO_MEMORY_FIRST</code></td><td>Memory</td><td>Set <code>0</code> to disable memdex reuse of unchanged read-only observations.</td></tr>
+      <tr><td><code>FRESCO_ALLOW_COMPUTER</code> and granular flags</td><td>Computer control</td><td>Consent for <code>read</code>, <code>input</code>, <code>launch</code>, <code>process</code>, <code>clipboard</code>, <code>draw</code>. Default deny.</td></tr>
+      <tr><td><code>FRESCO_COMPUTER_BACKEND</code>, <code>_AUDIT_LOG</code>, <code>_DRY_RUN</code>, <code>_OVERLAY</code>, <code>_TRACE</code></td><td>Computer control</td><td>Backend selection, audit log, dry-run, overlay mode and replay trace.</td></tr>
+      <tr><td><code>FRESCO_BROWSER_VISIBLE</code>, <code>FRESCO_BROWSER_BINARY</code></td><td>Browser feature</td><td>Show the provisioned browser window; use a host-provisioned binary.</td></tr>
+      <tr><td><code>FRESCO_UPDATE_*</code></td><td>Fresco updates</td><td>Ten settings documented in Chapter 9: check, startup, notify, channel, intervals, backoff, timeout, auto-install, feed URL, repo.</td></tr>
+      <tr><td><code>FRESCO_SCRIPT_TIMEOUT</code></td><td>Fresco Script CLI</td><td>Default per-call seconds when <code>--timeout</code> is absent; CLI default 30 s.</td></tr>
+      <tr><td><code>FRESCO_TEST_SANDBOX</code></td><td>Tests</td><td>Suppresses automatic config scripts, updates and replacements.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Plugin capability quick list</h2>
+  <div class="diagram">
+    <div class="diagram-label">Figure 13.1 · Plugin capabilities grouped by effect</div>
+    <div class="grid3 gap-s">
+      <div class="node"><span class="tag">Data</span><b>record-read · record-write · state</b>Private record access and persistent installation state.</div>
+      <div class="node"><span class="tag">Coordination</span><b>propose · app · chat</b>Human-reviewed requests, structured app operations and routing advice.</div>
+      <div class="node"><span class="tag">Compute</span><b>ai</b>Bounded local Fresco Script AI evaluation without models, imports or external resources.</div>
+      <div class="node"><span class="tag">Observation</span><b>observe · desktop-observe</b>UI snapshots, host read-only events and read-only desktop sensing.</div>
+      <div class="node"><span class="tag">Graphics</span><b>graphics-write</b>Snapshot writes; pure graphics scene construction and rendering need no capability.</div>
+      <div class="node"><span class="tag">Fresco core</span><b>core-read · core-write · domain flags</b>Capability-checked Core Script API reads and transactional writes for project, sessions, runs, processes, memory, workspace, plugins, storage, browser, Telegram and updates.</div>
+      <div class="node"><span class="tag">Action</span><b>computer · desktop-control</b>Audited desktop engine and control bindings, still gated by machine consent.</div>
+      <div class="node accent"><span class="tag">Evolution</span><b>rewrite</b>Read loaded source or bundle and queue a reviewed replacement revision.</div>
+    </div>
+  </div>
+  <p class="table-note">Pure Fresco Script, <code>fresco/say</code>, <code>fresco/setting</code> and <code>fresco/json</code> require no capability. A capability declaration is checked before each gated operation and denied calls are audited.</p>
+
+  <h2>Glossary</h2>
+  <table class="compact glossary">
+    <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Scheduler</strong></td><td>The conversational agent on Fresco Home and lord of the Portfolio; routes requests across workers, Agents and playbooks.</td></tr>
+      <tr><td><strong>Worker</strong></td><td>Any agent in a Agent workspace, printed back as castable Fresco Script AI source.</td></tr>
+      <tr><td><strong>Capability</strong></td><td>An explicit grant checked by the host before an effect; no ambient authority in embedded runtimes, explicit flags in the CLI.</td></tr>
+      <tr><td><strong>History</strong></td><td>Append-only facts for a project whose folded structure becomes visible in the workspace.</td></tr>
+      <tr><td><strong>config.fsct</strong></td><td>Per-program run options and variables read by Fresco, never executed as code.</td></tr>
+      <tr><td><strong>Agent</strong></td><td>A workspace of workers inside a project; its own Fresco Script AI program, managers and workers.</td></tr>
+      <tr><td><strong>HostDispatch</strong></td><td>The only effect seam for Fresco Script; receives binding name and portable data arguments.</td></tr>
+      <tr><td><strong>fresco-script</strong></td><td>Canonical standalone Fresco Script command-line binary; <code>fresco-script</code> remains a compatibility binary.</td></tr>
+      <tr><td><strong>Rule</strong></td><td>Standing Fresco Script AI instruction in force across a project until removed.</td></tr>
+      <tr><td><strong>Canvas</strong></td><td>A visual circuit rendering of a Fresco Script AI program's structure, macros, branches and flow.</td></tr>
+      <tr><td><strong>Portfolio</strong></td><td>The Fresco view and model coordinating projects, Agents, workers, rules and playbooks.</td></tr>
+      <tr><td><strong>ModelHost</strong></td><td>Host-supplied interface that answers Fresco Script AI model prompts. Fresco Script AI performs no network I/O itself.</td></tr>
+      <tr><td><strong>Catalog</strong></td><td>Project-scoped or home session state for the Project; commands under <code>fresco catalog</code>.</td></tr>
+      <tr><td><strong>AgentCore</strong></td><td>Shared agent loop and event grammar for chat, Scheduler and workers.</td></tr>
+      <tr><td><strong>Playbook and effect</strong></td><td>A Fresco Script AI program that changes a project and the typed effects it plans, applied after acceptance.</td></tr>
+      <tr><td><strong>Symbol</strong></td><td>A saved Fresco Script AI program importable by name through <code>(# name)</code>.</td></tr>
+      <tr><td><strong>Watchdog</strong></td><td>Cooperative per-call deadline in the interpreter; not a hard memory or CPU limit.</td></tr>
+    </tbody>
+  </table>
+</section>

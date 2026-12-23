@@ -1,0 +1,130 @@
+<section class="part">
+  <div class="part-top"><div class="part-num">Part I · Foundations</div><div class="part-scope">Fresco Script / Fresco / Plugins</div></div>
+  <div class="part-main">
+    <h1>One language,<br>one workspace</h1>
+    <p class="part-lede">Fresco Script is the standalone language for automation, terminal tools, services and embedded scripting, with a typed AI workflow layer. Fresco is the agent workspace that embeds it. Start with how the pieces fit together.</p>
+  </div>
+  <div class="part-chapters"><span><b>01</b>Fresco Script, Fresco and plugins</span></div>
+</section>
+
+<section class="chapter" id="ch-overview">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part I · Chapter 01</div>
+    <h1>Fresco Script, Fresco and plugins</h1>
+    <p class="chapter-lede">Fresco Script and Fresco share a design goal: make model-assisted work inspectable, repeatable and bounded by explicit authority. Fresco Script runs on its own, and Fresco embeds it as its scripting, configuration and typed AI workflow language.</p>
+  </div>
+
+  <p class="lead">Fresco Script is a general-purpose programming language for automation, applications and AI workflows. Small programs can transform data, call files and services, draw graphics or check a model workflow, and larger programs can run as applications, plugins or embedded scripting. It runs standalone with the <code>fresco-script</code> command and embeds in Rust; inside Fresco it also configures the workspace and extends the interface.</p>
+  <p>Fresco is the workspace where agents, workflows and plugins run. It has a terminal interface, a native desktop app and a command line, and it embeds Fresco Script as its scripting and workflow language.</p>
+  <div class="callout neutral"><span class="kicker">Technical overview</span><p>Fresco Script is a Scheme-based language that combines embedded <code>std/*</code> modules, the <code>fresco-script</code> CLI and REPL, an OS host, a graphics core, typed <code>.fsct</code> AI workflows with type, category and cost checking, memory and context, configuration and Rust embedding. The typed AI engine under <code>engine/</code> is exposed as <code>fresco_script::ai</code>.</p></div>
+
+  <div class="product-intro">
+    <div class="product-card">
+      <img src="assets/logos/fresco-script.svg" alt="Fresco Script mark">
+      <div class="role">General-purpose language · AI workflows</div>
+      <h3>Fresco Script</h3>
+      <p>A general-purpose Scheme-based language with R7RS-style forms, macros, ports, records, pattern matching, the numeric tower, mutable vectors and bytevectors, continuations, a graphics core and an embedded standard library. It includes typed AI workflow support, <code>fresco-script --typecheck</code>, typed <code>ai-types</code> regions, <code>std/ai</code>, an explicit OS host and Rust embedding.</p>
+      <p class="repo">Crate fresco-script · CLI fresco-script · engine package fresco-script-ai</p>
+    </div>
+    <div class="product-card">
+      <img src="assets/logos/fresco.svg" alt="Fresco mark">
+      <div class="role">Agent workspace</div>
+      <h3>Fresco</h3>
+      <p>Run agents, direct teams in the Portfolio, edit and replay Fresco Script AI workflows, extend behavior with Fresco Script plugins and observe or control a desktop under explicit consent.</p>
+      <p class="repo">Rust workspace · fresco and fresco visual</p>
+    </div>
+  </div>
+
+  <h2>How the pieces fit together</h2>
+  <p>The relationship is layered rather than redundant. Fresco Script owns both general-purpose computation and the typed AI workflow engine: Fresco Script programs, modules, plugins, configuration and AI orchestrations all share one portable value model, one capability boundary and one versioning system. Fresco owns the environment: providers, tools, workspace state, sessions, UI and policy. It embeds Fresco Script and turns its configured model provider into an <code>ModelHost</code> for AI workflows.</p>
+
+  <figure>
+    <div class="diagram dark compact">
+      <div class="diagram-label">Figure 1.1 · Shared stack</div>
+      <div class="flow">
+        <div class="node accent"><span class="tag">Interfaces</span><b>Terminal · Desktop · CLI · Telegram</b>One configuration, conversation store, Fresco Script AI workspace and process registry behind every surface.</div>
+        <div class="arrow">→</div>
+        <div class="node soft"><span class="tag">Fresco host</span><b>Scheduler · Portfolio · Plugins · Computer · Knowledge</b>Agent loop, tool review, scheduling, detached processes, policy and audit.</div>
+        <div class="arrow">→</div>
+        <div class="node soft"><span class="tag">Fresco Script</span><b>Fresco Script runtime + AI workflow engine</b>Typed AI source and <code>ai-types</code> regions, orchestration, type/category/cost checks, configuration scripts, plugin hooks and embedding.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Boundary</span><b>Provider · files · desktop</b>Every effect crosses an explicit host seam, bounded by policy or operator consent.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 1.1</b> Interfaces share one host model. Fresco Script, including its AI workflow engine, is embedded in Fresco, while the standalone <code>fresco-script</code> CLI and <code>fresco-script</code> crate remain independently installable.</figcaption>
+  </figure>
+
+  <h2>One scenario, one language</h2>
+  <p>Consider a team that wants a repeatable release review. Fresco Script AI expresses the work as a program: two independent review branches feed a mediator, while a local numeric gate decides whether a result may ship. Fresco supplies the model provider, approval prompts, recorded run and visual editor, so the same <code>.fsct</code> file can be inspected before it spends anything. Fresco Script packages the surrounding housekeeping in <code>.fsct</code>: reading JSON reports, rendering a terminal summary or exposing a checked test suite, and can call a bounded AI workflow from configuration scripts or plugins.</p>
+
+  <div class="flow">
+    <div class="node"><span class="tag">Describe</span><b>Fresco Script AI source</b><code>review.fsct</code> holds prompts, branches, a mediator and exact gates. It is readable in Git and checkable offline.</div>
+    <div class="arrow">→</div>
+    <div class="node"><span class="tag">Run &amp; review</span><b>Fresco workspace</b>Select a model, grant tool authority when needed, follow live narration, inspect evidence and replay recorded steps.</div>
+    <div class="arrow">→</div>
+    <div class="node"><span class="tag">Automate &amp; extend</span><b>Fresco Script</b>Write hooks, configuration policy, CLI helpers and services, or embed the runtime in a Rust application.</div>
+  </div>
+
+  <h2>What each project owns</h2>
+  <table>
+    <thead><tr><th>Concern</th><th>Repository and package</th><th>Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td>Fresco Script runtime, typed AI engine and CLI</td><td><code>fmzbl/fresco-script</code> · <code>fresco-script</code>, <code>fresco-script</code>, <code>engine/</code></td><td>Fresco Script value model, Steel Scheme foundation, full language and standard library, module graph, included AI workflow engine and type/category/cost checker, OS host, versioning and embedding API.</td></tr>
+      <tr><td>Agent workspace</td><td><code>fmzbl/fresco</code> · <code>fresco</code>, <code>fresco-visual</code></td><td>Terminal and desktop interfaces, AgentCore agent loop, providers, sessions, Portfolio, detached runs, plugins, computer control, update installer.</td></tr>
+      <tr><td>Plugin catalog</td><td><code>fmzbl/fresco-plugins</code></td><td>Versioned example and catalog plugins for Fresco, each declaring its own manifest and version.</td></tr>
+      <tr><td>Public website</td><td><code>fmzbl/fmzbl.github.io</code></td><td>Static product guides, quick starts, handbook, versions page, install scripts and this release line's public documentation.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>The 0.1.0 release at a glance</h2>
+  <p>All projects start their public history at <code>0.1.0</code>, tagged <code>v0.1.0</code> on 2026-12-20. Fresco bundles Fresco Script, including the AI workflow engine, in one binary; the standalone Fresco Script repository remains independently versioned and updated.</p>
+
+  <div class="stats">
+    <div class="stat"><span class="n">0.1.0</span><span class="l">First public release</span></div>
+    <div class="stat"><span class="n">2026-12-20</span><span class="l">Release date · tag v0.1.0</span></div>
+    <div class="stat"><span class="n">2+</span><span class="l">Core projects and plugin catalog</span></div>
+    <div class="stat"><span class="n">OSS</span><span class="l">Public repositories</span></div>
+  </div>
+
+  <table>
+    <thead><tr><th>Project</th><th>Version</th><th>Primary artifacts</th><th>Update model</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Fresco</strong></td><td>0.1.0</td><td><code>fresco-0.1.0-&lt;target&gt;</code> raw binary and <code>.sha256</code>; architecture PDF; source at tag <code>v0.1.0</code>.</td><td>Automatic check and notify; manual install by default; opt-in verified auto-install and rollback via <code>fresco update</code>.</td></tr>
+      <tr><td><strong>Fresco Script</strong></td><td>0.1.0</td><td><code>fresco-script-0.1.0-&lt;target&gt;</code>, source tarball and checksums, plus Rust crate build including the AI engine under <code>engine/</code>.</td><td>Manual. Fetch the release or tag and install with Cargo or copy the binary.</td></tr>
+      <tr><td><strong>Plugins</strong></td><td>0.1.0 each</td><td>Catalog archive and plugin folders with manifests at 0.1.0.</td><td>User-managed catalog and explicit <code>fresco plugin update</code> or reviewed self-rewrite.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Repository map for readers</h2>
+  <div class="grid2 gap-s">
+    <div class="cards" style="display:block;">
+      <div class="card" style="margin-bottom:3mm;">
+        <span class="tag">Fresco workspace</span>
+        <h4>FRESCO CORE CRATES</h4>
+        <p><code>fresco-core</code> owns config, sessions, cost, process registry and canvas model. <code>fresco-agent</code> holds providers, tools and the AgentCore conductor. <code>fresco-project</code> implements Scheduler, Portfolio, playbooks, histories and the background host.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Fresco surfaces and extensions</span>
+        <h4>INTERFACES AND BOUNDARIES</h4>
+        <p><code>fresco-visual</code> is the egui desktop app. <code>fresco-plugin</code> validates manifests, capabilities and reviewed revisions. <code>fresco-computer</code> is the audited desktop engine. <code>fresco-browser</code>, <code>fresco-telegram</code> and <code>fresco-update</code> cover optional integrations and updates.</p>
+      </div>
+    </div>
+    <div class="cards" style="display:block;">
+      <div class="card" style="margin-bottom:3mm;">
+        <span class="tag">Fresco Script</span>
+        <h4>RUNTIME, ENGINE AND MODULES</h4>
+        <p><code>src/</code> contains the portable adapter, Steel backend, runtime and program types, module graph, OS host, versioning, <code>ai.rs</code> and <code>ai_regions.rs</code>. <code>engine/</code> is the included typed AI workflow engine. <code>src/std/*.fsct</code> holds the embedded Fresco Script standard library; <code>examples/</code> includes CLI, HTTP, JSON, regex, CSV, test, TUI and AI workflow samples.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Documentation map</span>
+        <h4>GUIDES AND REFERENCES</h4>
+        <p>Fresco Script <code>docs/</code> carries architecture, reference, cookbook and versioning. Fresco <code>docs/</code> carries architecture, agents, plugins, configuration, computer control, updates and testing. Each repository keeps its own <code>VERSION</code>, <code>CHANGELOG.md</code> and release workflow.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout neutral">
+    <span class="kicker">Where to start</span>
+    <p>If you only need a model workflow, read Chapters 2 and 3 and run the local commands without credentials. If you want an agent workspace, read Chapter 4 and complete the first task. If you are writing automation or embedding a scripting engine, start with Chapters 10 to 12. The consolidated command reference is Chapter 13.</p>
+  </div>
+</section>

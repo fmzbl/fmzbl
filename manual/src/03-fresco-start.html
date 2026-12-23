@@ -1,0 +1,343 @@
+<section class="part">
+  <div class="part-top"><div class="part-num">Part III · Fresco</div><div class="part-scope">Agent workspace and host</div></div>
+  <div class="part-main">
+    <h1>Run agents.<br>Inspect the work.</h1>
+    <p class="part-lede">Terminal, desktop and command line share one workspace, one settings store, one Fresco Script AI runtime and one process registry. Follow the evidence and keep decisions in your hands.</p>
+  </div>
+  <div class="part-chapters"><span><b>04</b>Interfaces, install and first task</span><span><b>05</b>Agents, Scheduler and the Portfolio</span><span><b>06</b>Fresco Script AI inside Fresco</span><span><b>07</b>Plugins and programmable configuration</span><span><b>08</b>Computer control and integrations</span><span><b>09</b>Configuration, storage and updates</span></div>
+</section>
+
+<section class="chapter" id="ch-fresco-start">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part III · Chapter 04</div>
+    <h1>Fresco: interfaces, install and first task</h1>
+    <p class="chapter-lede">Fresco is a Rust workspace that combines a terminal app, a native desktop app and a command line. It runs coding agents, records their steps, coordinates teams and turns repeatable procedures into Fresco Script AI programs and Fresco Script plugins.</p>
+  </div>
+
+  <p class="lead">The interface names matter. <strong>Scheduler</strong> is the conversational agent on Home and lord of the Portfolio. <strong>Portfolio</strong> is the view that coordinates workers, projects, rules and playbooks. <strong>AgentCore</strong> is the shared agent loop underneath chat, Scheduler and workers. <strong>Fresco Script AI</strong> is the bundled workflow language, and <strong>Fresco Script</strong> powers plugins, configuration scripts and the standalone <code>fresco-script</code> runtime.</p>
+
+  <figure class="screenshot">
+    <img src="assets/app/home.png" alt="Fresco desktop home with Scheduler conversation and navigation">
+    <figcaption><b>Figure 4.1</b> Fresco Visual Home: Scheduler conversation beside incoming project messages, with navigation to Source, Canvas, Symbols, Portfolio, Runs, Plugins and Settings.</figcaption>
+  </figure>
+
+  <h2>Three interfaces, one workspace</h2>
+  <div class="grid3 gap-s">
+    <div class="cards" style="display:block;">
+      <div class="card">
+        <span class="tag">Terminal</span>
+        <h4>FRESCO TUI</h4>
+        <p>Start <code>fresco</code> in a project. Chat, inspect files, switch to <code>/code</code>, edit Fresco Script AI buffers with Vim-like modes, run commands and follow narration in one terminal.</p>
+      </div>
+    </div>
+    <div class="cards" style="display:block;">
+      <div class="card">
+        <span class="tag">Desktop</span>
+        <h4>FRESCO VISUAL</h4>
+        <p><code>fresco visual</code> or the standalone <code>fresco-visual</code> binary opens the native egui workspace: Home, Fresco Script AI source and canvas, Runs, Portfolio, Plugins and Settings.</p>
+      </div>
+    </div>
+    <div class="cards" style="display:block;">
+      <div class="card">
+        <span class="tag">Command line</span>
+        <h4>FRESCO CLI</h4>
+        <p><code>fresco &lt;command&gt;</code> runs without opening an app: chat, Fresco Script AI checks and runs, plugin tools, configuration, processes, computer control, updates and diagnostics.</p>
+      </div>
+    </div>
+  </div>
+  <p>All surfaces share the same saved configuration, conversations, Fresco Script AI workspaces and process records. A session started in the terminal can be inspected in the desktop app, and a detached run can be adopted, paused, resumed or stopped by any later Fresco.</p>
+
+  <h2>Install</h2>
+  <p>Install Git and stable Rust, then clone Fresco and install the desktop app with the <code>visual</code> feature:</p>
+  <div class="codeblock">
+    <span class="label">sh · install with desktop app</span>
+    <pre><code>git clone https://github.com/fmzbl/fresco.git
+cd fresco
+cargo install --path . --locked --features visual
+fresco visual</code></pre>
+  </div>
+  <p>For the terminal interface without the desktop app, install without that feature:</p>
+  <div class="codeblock">
+    <span class="label">sh · terminal-only build</span>
+    <pre><code>cargo install --path . --locked
+fresco --help</code></pre>
+  </div>
+  <p>Native builds on Ubuntu or Debian need development packages such as <code>libgtk-3-dev</code>, <code>libxcb-render0-dev</code>, <code>libxcb-shape0-dev</code>, <code>libxcb-xfixes0-dev</code>, <code>libxkbcommon-dev</code>, <code>libssl-dev</code>, <code>libgl1-mesa-dri</code> and <code>pkg-config</code>. The public site also offers a one-command installer at <code>https://fmzbl.com/install/fresco.sh</code> for Linux and macOS and a PowerShell script for Windows. Installer scripts build from the default branch; pin tag <code>v0.1.0</code> or a release asset when you need a reproducible version.</p>
+
+  <h2>Feature flags</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Default</th><th>What it adds</th></tr></thead>
+    <tbody>
+      <tr><td><code>tui</code>, <code>api</code></td><td>yes</td><td>Fullscreen ratatui terminal app, HTTP providers, streaming and model catalogue.</td></tr>
+      <tr><td><code>visual</code></td><td>no</td><td><code>fresco visual</code> and the native egui workspace with Portfolio and visual Fresco Script AI editing.</td></tr>
+      <tr><td><code>browser</code></td><td>no</td><td>Agent web tools, Chromium provisioning and the Visual web pane.</td></tr>
+      <tr><td><code>telegram</code></td><td>no</td><td>Telegram configuration, bot service and remote control of Scheduler.</td></tr>
+      <tr><td><code>--no-default-features</code></td><td>n/a</td><td>Plain line REPL with no terminal UI or HTTP providers; only shell-out backends remain.</td></tr>
+    </tbody>
+  </table>
+  <div class="codeblock">
+    <span class="label">sh · selected optional features</span>
+    <pre><code>cargo install --path . --locked --features visual,browser,telegram
+cargo install --path fresco-visual --locked   # standalone desktop binary</code></pre>
+  </div>
+
+  <h2>First task: investigate and fix a bug</h2>
+  <p>Create a small Rust project with one failing test. This works without a model until the final agent step.</p>
+  <div class="codeblock long">
+    <span class="label">sh · sample project with a failing test</span>
+    <pre><code>mkdir fresco-first-task &amp;&amp; cd fresco-first-task
+cargo init --quiet --lib --name average
+cat &gt; src/lib.rs &lt;&lt;'EOF'
+pub fn average(values: &amp;[i32]) -&gt; f64 {
+    let total: i32 = values.iter().sum();
+    total as f64 / (values.len() as f64 - 1.0)
+}
+EOF
+mkdir -p tests
+cat &gt; tests/average.rs &lt;&lt;'EOF'
+use average::average;
+
+#[test]
+fn average_of_even_list() {
+    assert_eq!(average(&amp;[2, 4, 6]), 4.0);
+}
+EOF
+cargo test</code></pre>
+  </div>
+  <ol>
+    <li>From <code>fresco-first-task</code>, run <code>fresco visual</code> or <code>fresco</code>. Choose a model in Settings or with <code>/model</code>. For a hosted provider, store a key with <code>fresco auth anthropic &lt;KEY&gt;</code>, <code>fresco auth openai &lt;KEY&gt;</code> or <code>fresco auth openrouter &lt;KEY&gt;</code>, or use <code>/auth &lt;provider&gt; &lt;key&gt;</code> inside the app. Ollama must be installed and running for local models.</li>
+    <li>Open the project and use <code>/chat</code>, then ask: <em>Why does the test in <code>tests/average.rs</code> fail? Read the files and explain the cause before changing anything.</em> Review the files the agent reads and its explanation. Every tool step is recorded.</li>
+    <li>Ask for the change. Terminal form: <code>/code . Fix src/lib.rs so average works for non-empty slices. Run cargo test and show me the output.</code> In the desktop app use the Code surface with the same request. Approve shell access when prompted if you want the test to run, then inspect the diff and passing output.</li>
+    <li>Open the recorded run in Runs or with <code>/runs</code> and replay its steps without calling the model again.</li>
+  </ol>
+  <div class="callout neutral">
+    <span class="kicker">CLI strictness</span>
+    <p><code>fresco script run</code> gives the program no project tools unless you pass <code>--allow-tools</code>. Configure the model and supply evidence before running a workflow that needs them.</p>
+  </div>
+
+  <h2>Architecture</h2>
+  <p>Fresco Script AI describes how work flows between prompts and local operations. Fresco supplies models, workspace access, tools, storage and interfaces. A Fresco Script AI stage can ask an agent to work on a task, and an agent can evaluate bounded Fresco Script AI programs during a turn.</p>
+
+  <figure>
+    <div class="diagram dark">
+      <div class="diagram-label">Figure 4.2 · Workspace architecture</div>
+      <div class="flow">
+        <div class="node accent"><span class="tag">Front ends</span><b>Terminal TUI</b>Ratatui, line REPL, slash commands.</div>
+        <div class="node accent"><span class="tag">Front ends</span><b>Desktop Visual</b>egui app, Portfolio, editor and runs.</div>
+        <div class="node accent"><span class="tag">Front ends</span><b>CLI and Telegram</b>Scripted commands and optional remote chat.</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="node soft"><span class="tag">Root binary and library</span><b>fresco CLI (src/)</b>Process entry, command dispatch, feature composition, configuration startup and app control bridge.</div>
+      <div class="arrow">↓</div>
+      <div class="flow">
+        <div class="node"><span class="tag">State and model</span><b>fresco-core</b>Config, sessions, deterministic Fresco Script AI runs, canvas model, processes, cost, contracts, memory, theme.</div>
+        <div class="node"><span class="tag">Agent runtime</span><b>fresco-agent</b>Providers, credentials, catalogue, AgentCore conductor, tools, narration, web bridge.</div>
+        <div class="node"><span class="tag">Coordination</span><b>fresco-project</b>Scheduler, Portfolio, Agents, rules, playbooks, history, background host, Script host.</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="flow">
+        <div class="node soft"><span class="tag">Editing and safety</span><b>fresco-workspace · fresco-plugin · fresco-roster</b>Fresco Script AI editor state, plugin manifests and revisions, offline Pact calculus.</div>
+        <div class="node soft"><span class="tag">Optional subsystems</span><b>fresco-browser · fresco-computer · fresco-telegram</b>Dependency-free web reader, audited desktop engine, optional Telegram bot.</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="flow">
+        <div class="node"><span class="tag">Language runtimes</span><b>fresco-script/engine + fresco-script</b>Fresco Script AI parser, type checker and orchestration; language engine, modules, capability host and versioning.</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="node"><span class="tag">Boundary</span><b>Local model (Ollama) · hosted provider · workspace files · desktop session</b>Tool authority is granted by review, configuration or explicit consent.</div>
+    </div>
+    <figcaption><b>Figure 4.2</b> Fresco workspace crates. The terminal and desktop applications sit on the same configuration, journal and workspace records.</figcaption>
+  </figure>
+
+  <h2>Workspace members</h2>
+  <table class="compact">
+    <thead><tr><th>Member</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td>root <code>fresco</code> (<code>src/</code>)</td><td>Terminal app, command dispatch, feature composition, root integration tests.</td></tr>
+      <tr><td><code>fresco-core</code></td><td>Shared model: config, sessions, deterministic Fresco Script AI runs, canvas model, process registry, cost, contracts, memory, tabs, theme.</td></tr>
+      <tr><td><code>fresco-agent</code></td><td>Providers, credentials, catalogue, AgentCore loops, tools, events, narration, web and browser bridge.</td></tr>
+      <tr><td><code>fresco-project</code></td><td>Scheduler, Portfolio, Agents, rules, watchers, playbooks, history, background host, Fresco Script host and config scripts.</td></tr>
+      <tr><td><code>fresco-plugin</code></td><td>Manifests, capability-checked hooks and bindings, registries, proposals and revisions, UI tree protocol.</td></tr>
+      <tr><td><code>fresco-script</code></td><td>Embeddable Fresco Script runtime and standalone runner, depending on Steel and the real Fresco Script AI crate.</td></tr>
+      <tr><td><code>fresco-workspace</code></td><td>Fresco Script AI editor state and Vim mechanics, checkpoint veneer, input-port and supervisor sidecars.</td></tr>
+      <tr><td><code>fresco-visual</code></td><td>Native egui desktop application and standalone <code>fresco-visual</code> binary.</td></tr>
+      <tr><td><code>fresco-browser</code></td><td>Dependency-free web reader: fetch, crawl, index, provisioned Chromium and CDP.</td></tr>
+      <tr><td><code>fresco-computer</code></td><td>Capability-checked desktop control, screen observation, OCR, scenes, snapshots and overlays.</td></tr>
+      <tr><td><code>fresco-telegram</code></td><td>Optional Telegram adapter, bot service, configuration screens and figures.</td></tr>
+      <tr><td><code>fresco-update</code></td><td>Release feed selection, checksum verification, atomic install and rollback, state and history.</td></tr>
+      <tr><td><code>fresco-qa</code>, <code>fresco-testbed</code>, <code>fresco-conformance</code></td><td>Sandboxed tests, documentation/claims/cargo checks, private homes and loopback stubs, language conformance corpus.</td></tr>
+      <tr><td><code>fresco-script/engine</code></td><td>Vendored Fresco Script AI implementation, reference and tests for offline builds.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Rust core and Fresco Script policy</h2>
+  <p>Fresco deliberately splits authority between compiled Rust and scripted policy. Rust owns the authoritative state machine, transactions, security, scheduling and persistence. Fresco Script supplies declarative policy, plugin hooks and configuration entry points through the same capability-checked runtime. Scheduler routing consensus (<code>route.fsct</code>) and turn-mode policy (<code>mode.fsct</code>) are examples of parts of Fresco written as policy scripts. Configuration startup grants only a small explicit capability list; plugins declare each host capability in their manifest.</p>
+
+  <h2>Configuration and secrets</h2>
+  <p>Fresco has one persistent non-secret configuration file at <code>$XDG_CONFIG_HOME/fresco/config</code> or <code>~/.config/fresco/config</code>. It is generated on first run with documented defaults and never rewritten silently when new settings appear. Credentials live separately in an owner-only store, and Telegram keeps its own owner-only JSON configuration. Effective uppercase settings resolve in this order: explicit environment variable, then <code>fresco/config</code>, then documented default. A Fresco Script AI run adds program-local layers described in Chapters 6 and 9.</p>
+</section>
+
+<section class="chapter" id="ch-agents">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part III · Chapter 05</div>
+    <h1>Agents, Scheduler and the Portfolio</h1>
+    <p class="chapter-lede">AgentCore is the shared agent loop for chat, Scheduler and workers. Scheduler routes requests across the Portfolio, where projects, Agents, workers, rules, playbooks and histories share one model.</p>
+  </div>
+
+  <h2>How a turn runs</h2>
+  <p>Every interface builds a turn request using the shared AgentCore contract. Before work starts, the host settles authority: answer, edit or run commands. The conductor sizes working history and evidence from the selected model's context window and shared budgets, then sends system, transcript and tools to the provider. Each iteration parses a text <code>&lt;act&gt;</code> protocol or native tool call, executes the tool in the workspace, appends the observation and repeats until <code>finish</code>, a turn limit, cancellation or a refusal.</p>
+
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 5.1 · AgentCore turn loop and event grammar</div>
+      <div class="flow">
+        <div class="node"><span class="tag">Request</span><b>Turn request</b>Chat, Scheduler, Telegram, worker or CLI builds the message and host policy.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Authority</span><b>Settle capability</b>Answer, edits or commands. Tool review stays host policy.</div>
+        <div class="arrow">→</div>
+        <div class="node accent"><span class="tag">Loop</span><b>Conductor iteration</b>Send context, parse act, execute tool, append observation, record event.</div>
+        <div class="arrow">→</div>
+        <div class="node graphite"><span class="tag">Output</span><b>Answer and trace</b>Events: Thinking, Replied, Acting, Acted, Said. Narration line on every surface.</div>
+      </div>
+      <div style="height:3.5mm;"></div>
+      <div class="flow">
+        <div class="node soft"><span class="tag">Safeguard</span><b>Cancellation and inbox</b>Typed messages while a turn runs go through the inbox file and are drained at the next tool boundary.</div>
+        <div class="node soft"><span class="tag">Safeguard</span><b>Token ceiling</b>Metered providers default to 1,000,000 billed tokens per turn via <code>FRESCO_AGENT_TURN_TOKENS</code>; local providers have no ceiling.</div>
+        <div class="node soft"><span class="tag">Safeguard</span><b>Streaming idle</b>Streaming separates slow from dead; silence for <code>FRESCO_STREAM_IDLE_S</code> (180 s) fails the attempt. <code>FRESCO_STREAM=0</code> restores whole replies.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 5.1</b> A host supplies tools, instructions and limits; AgentCore runs the turn and emits one shared event grammar for every front end.</figcaption>
+  </figure>
+
+  <h2>Narration: one line per action</h2>
+  <p>Every action and harness decision is one line, on every surface. A line is a <code>say</code> line in the stream grammar read by <code>progress::narration</code>. In order of preference an action is said as: a new paragraph the mind wrote; the action and reason on the call; or the action alone in host words. Commands are described, never shown. Every native tool schema carries a <code>why</code> argument because many models write no prose around a tool call.</p>
+  <table>
+    <thead><tr><th>Surface</th><th>Reads narration from</th></tr></thead>
+    <tbody>
+      <tr><td><code>fresco chat</code></td><td>stdout; <code>FRESCO_CHAT_TRACE=1</code> adds raw prompts and replies.</td></tr>
+      <tr><td><code>fresco scheduler</code></td><td>stderr so stdout stays the answer.</td></tr>
+      <tr><td>Window and TUI</td><td>The same lines through the fold protocol or <code>act.say</code>.</td></tr>
+      <tr><td>Telegram</td><td><code>progress::Status</code>, one status line.</td></tr>
+      <tr><td>Worker worker</td><td><code>headless/&lt;id&gt;.narration</code>, kept with the turn in its session.</td></tr>
+    </tbody>
+  </table>
+  <p>Narration is kept separate from <code>headless/&lt;id&gt;.trace</code>, the record of actions run that decides whether a turn may be replayed. A line said with nothing run cannot read as work done.</p>
+
+  <h2>How Scheduler routes a request</h2>
+  <p>Scheduler is a tool-using agent across the Portfolio. Its routing ladder matches in order, first match wins:</p>
+  <div class="diagram">
+    <div class="diagram-label">Figure 5.2 · Scheduler routing ladder</div>
+    <div class="stack">
+      <div class="node"><span class="tag">1 · Said how</span><b>Direct instruction</b>Do exactly that. Select the effects and let the request past growth guards.</div>
+      <div class="arrow">↓</div>
+      <div class="node"><span class="tag">2 · Already knows</span><b>Answer with no tools</b>A plain question stays a plain answer.</div>
+      <div class="arrow">↓</div>
+      <div class="node"><span class="tag">3 · A few steps</span><b>Do it directly</b>Short work in the open conversation.</div>
+      <div class="arrow">↓</div>
+      <div class="node"><span class="tag">4 · Bigger or several parts</span><b>Memos in parallel</b>One <code>(memo ...)</code> per part answered at once when real files need not change; reports return on their own.</div>
+      <div class="arrow">↓</div>
+      <div class="node"><span class="tag">5 · Must change real files</span><b>Fitting worker or direct work</b>Delegate to an existing worker, else perform it in the current turn.</div>
+      <div class="arrow">↓</div>
+      <div class="node accent"><span class="tag">6 · Should last</span><b>The Portfolio</b>Create or direct persistent structure: projects, Agents, rules, watchers and effects.</div>
+    </div>
+  </div>
+  <p>When unsure, Scheduler takes the reading easiest to undo and says so. A choice checkpoint is kept for a wrong guess that would destroy something or spend real money. After eight working steps, a turn is asked once whether the person should still be waiting.</p>
+
+  <h2>The Portfolio model</h2>
+  <p>A <strong>Project</strong> is a sandbox that holds Agents. A <strong>Agent</strong> is a workspace of workers: itself, managers and workers, each a Fresco Script AI program that can be printed and read. A <strong>playbook</strong> is a Fresco Script AI program that changes the project; planning a playbook produces typed <strong>effects</strong> without firing a model. A <strong>rule</strong> is a standing instruction every worker reads; a <strong>watcher</strong> makes a worker permanent; the <strong>history</strong> is the append-only record whose folded structure becomes visible.</p>
+
+  <table>
+    <thead><tr><th>Layer</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td>Registry</td><td>Projects, the active project and bonds between them.</td></tr>
+      <tr><td>Topology</td><td>Every Agent and worker read from disk as a snapshot; never holds locks.</td></tr>
+      <tr><td>Effect and playbook</td><td>Typed effects a playbook can have; Fresco Script AI source planned into effects without firing a model.</td></tr>
+      <tr><td>Rule, watcher, definition</td><td>Standing instructions, permanence schedules and any worker printed back as castable Fresco Script AI.</td></tr>
+      <tr><td>History and delivery</td><td>Text database and folded structure; applying plans, queueing work that needs a runtime.</td></tr>
+      <tr><td>Host and Scheduler</td><td>The Project running with no window open; the full tool agent across the Portfolio.</td></tr>
+    </tbody>
+  </table>
+
+  <figure class="screenshot">
+    <img src="assets/app/portfolio.png" alt="Fresco Portfolio view with Scheduler controls and a map of a project">
+    <figcaption><b>Figure 5.3</b> The Portfolio view: ask Scheduler to investigate, create or solve; review proposed effects; switch between map, tree, tunnel and other views of the same state.</figcaption>
+  </figure>
+
+  <h2>Working with a team</h2>
+  <p>Open <strong>Portfolio</strong> in <code>fresco visual</code>, or use <code>fresco catalog</code> in a shell and <code>/catalog</code> in the terminal app. Three front ends share one model: a playbook planned in a shell is byte-for-byte the playbook a window would plan. To direct a team, give Scheduler the goal, parallel assignments, limits and expected result. Review proposed roles and permissions before choosing Apply.</p>
+  <div class="codeblock">
+    <span class="label">prompt · direct a release-readiness team</span>
+    <pre><code>Direct the Portfolio to check whether this project is ready for release.
+Reuse available agents. Assign three reviews in parallel.
+One agent runs the tests, one checks the installation guide,
+and one reviews the changes for regressions.
+Keep the project files unchanged. Do not publish anything.
+Bring me one report with evidence, blockers and a release recommendation.</code></pre>
+  </div>
+  <p>The Map shows portfolios containing projects containing Agents containing agents. Wide panels use a branching hierarchy; narrow panels switch to an indented outline with the same parent-child links. Chain shows the rung currently selected, and the inspector exposes output, controls, rules, memory, playbooks, bootstrap and the Fresco Script AI matrix. Teams start collapsed so the overview stays readable, and running agents do not reorder sibling branches.</p>
+
+  <h2>Rules, memory, playbooks and playbooks as code</h2>
+  <p>Each project carries its own instruments: rules, memory, playbooks and bootstrap. Files live beside the Agents under <code>&lt;state&gt;/agent/.project/&lt;id&gt;/</code>, holding <code>directives.fsct</code> for rules, plus <code>playbooks/</code>, <code>history/</code>, <code>bootstrap.fsct</code> and <code>inbox/</code>. The origin project always exists and cannot be removed.</p>
+  <table class="compact">
+    <thead><tr><th>Object</th><th>Window action</th><th>Playbook form</th><th>Shell command</th></tr></thead>
+    <tbody>
+      <tr><td>Portfolio</td><td>Right-click · Dissolve</td><td>n/a</td><td><code>fresco catalog portfolio rm NAME --force</code></td></tr>
+      <tr><td>Project</td><td>Detail · Dissolve</td><td><code>(dissolve where)</code></td><td><code>fresco catalog rm NAME --force</code></td></tr>
+      <tr><td>Project memory</td><td>Detail · Forget</td><td><code>(forget where)</code></td><td><code>fresco catalog forget --force</code></td></tr>
+      <tr><td>Rule</td><td>Rules · RemoveRule</td><td><code>(remove_rule name)</code></td><td><code>fresco catalog remove_rule NAME</code></td></tr>
+      <tr><td>Playbook</td><td>Playbooks · Delete</td><td>n/a</td><td><code>fresco catalog playbook rm NAME</code></td></tr>
+      <tr><td>Agent</td><td>Detail · Unmake</td><td><code>(unmake agent)</code></td><td><code>fresco catalog agent rm AGENT --force</code></td></tr>
+      <tr><td>Agent</td><td>Detail · Erase</td><td><code>(erase worker)</code></td><td><code>fresco catalog agent rm AGENT WORKER --force</code></td></tr>
+    </tbody>
+  </table>
+  <p>Everything in the chain can be changed or removed, and removal asks first. Adding <code>--agents</code> removes a portfolio or project together with its Agents. Rules are Fresco Script AI; a change of instruction is reviewable source, not a hidden prompt.</p>
+
+  <h2>Background host and detached runs</h2>
+  <p>The Project also runs with no window open. <code>host.rs</code> drains inboxes, founds Agents a bootstrap asks for, runs watchers and schedules, and dispatches work; <code>fresco catalog</code>, <code>fresco portfolio</code>, <code>fresco project</code>, <code>/catalog</code> and the Visual workspace are hosts over that same model.</p>
+  <p>Separately, <code>fresco_core::processes</code> maintains a filesystem registry at <code>$FRESCO_PROCESSES_DIR</code> (default <code>~/.fresco/processes</code>): one plain record and log per detached run, with the operating system process table as truth for liveness. A detached run leads its own session, redirects output to a file and can be adopted, inspected, paused, resumed, fed an input port or stopped by any later Fresco. Stopping signals the process group so child model calls and commands are cleaned up.</p>
+
+  <h2>Running and adopting detached work</h2>
+  <p>Start a run that continues after the frontend closes from the terminal with <code>/background on</code>, from the background control beside the run button in Visual, or directly from a shell with <code>fresco processes run</code>. The shell prints the run ID; the run also appears in Runs and Processes with a readable label, workspace, status, age and model. Renaming persists in the record, and an empty name restores the automatic label. Detached runs apply the same <code>config.fsct</code> settings as foreground runs, including on resume.</p>
+  <div class="codeblock">
+    <span class="label">sh · start and manage a detached Fresco Script AI run</span>
+    <pre><code>fresco processes run '(? "the long task")'
+fresco processes
+fresco processes log ID 80
+fresco processes pause ID
+fresco processes resume ID
+fresco processes input ID PORT VALUE
+fresco processes stop ID
+fresco processes forget ID
+fresco processes reap</code></pre>
+  </div>
+  <table class="compact">
+    <thead><tr><th>Action</th><th>Terminal app</th><th>Visual app</th><th>Shell</th></tr></thead>
+    <tbody>
+      <tr><td>List</td><td><code>/processes</code></td><td>Processes tab</td><td><code>fresco processes</code> (aliases <code>ps</code>, <code>jobs</code>)</td></tr>
+      <tr><td>Name a run</td><td><code>/processes rename ID NAME</code></td><td>Rename on a row</td><td><code>fresco processes rename ID NAME</code></td></tr>
+      <tr><td>Read output</td><td><code>/processes log ID</code></td><td>Select a row</td><td><code>fresco processes log ID [LINES]</code></td></tr>
+      <tr><td>Pause or continue</td><td><code>/processes pause ID</code> / <code>resume ID</code></td><td>Runs view</td><td><code>fresco processes pause ID</code> / <code>resume ID</code></td></tr>
+      <tr><td>Answer waiting input</td><td><code>/processes input ID PORT VALUE</code></td><td>Runs view</td><td><code>fresco processes input ID PORT VALUE</code></td></tr>
+      <tr><td>Stop</td><td><code>/processes stop ID</code></td><td>Runs or Processes tab</td><td><code>fresco processes stop ID</code></td></tr>
+      <tr><td>Remove ended records</td><td><code>/processes forget ID</code> / <code>reap</code></td><td>Forget or Reap control</td><td><code>fresco processes forget ID</code> / <code>reap</code></td></tr>
+    </tbody>
+  </table>
+  <p><code>pause</code>, <code>resume</code> and <code>stop</code> accept <code>all</code> in the shell and terminal app. Stopping signals the process group so active model and command child processes also stop, escalating to a kill signal if graceful termination does not finish. Detached process management is supported on Linux and macOS, not Windows.</p>
+
+  <div class="grid2 gap-s">
+    <div class="cards" style="display:block;">
+      <div class="card">
+        <span class="tag">Operating commands</span>
+        <h4>COMMON FRESCO SURFACES</h4>
+        <p><code>fresco</code> opens the terminal app. <code>fresco visual</code> opens the desktop app. <code>fresco chat</code>, <code>fresco scheduler</code>, <code>fresco script</code>, <code>fresco plugin</code>, <code>fresco computer</code>, <code>fresco processes</code>, <code>fresco config</code> and <code>fresco update</code> run focused command groups. Use <code>fresco --help</code> for the complete list in your build.</p>
+      </div>
+    </div>
+    <div class="cards" style="display:block;">
+      <div class="card">
+        <span class="tag">Debugging and verification</span>
+        <h4>RECORD WHAT HAPPENED</h4>
+        <p>Runs records and replay never call the model again. Narration is separate from the action trace. Tests use private temporary homes and loopback stubs; <code>FRESCO_TEST_SANDBOX</code> suppresses automatic updates and configuration loading so a test never touches a real installation.</p>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,22 @@
+/archive/
+/private/
+/office/*
+!/office/previews/
+/office/previews/*
+!/office/previews/Studio.pdf
+!/office/slides/
+!/office/Studio.pptx
+/FMZBL Studio-STUDIO.zip
+*.xlsx
+*.docx
+*.bundle
+__pycache__/
+.env*
+*.pyc
+.DS_Store
+/release/
+/*.wav
+/*.mp4
+/FMZBL-STUDIO.zip
+/FMZBL-press.zip
+/*.zip

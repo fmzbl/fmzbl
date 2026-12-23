@@ -1,0 +1,418 @@
+<section class="part">
+  <div class="part-top"><div class="part-num">Part II · Fresco Script AI</div><div class="part-scope">Typed AI workflow engine</div></div>
+  <div class="part-main">
+    <h1>Write the work<br>as a program</h1>
+    <p class="part-lede">Fresco Script AI makes prompts, branches, exact local decisions and reusable structures visible in one plain text file. Inspect the shape before a model runs.</p>
+  </div>
+  <div class="part-chapters"><span><b>02</b>The Fresco Script AI workflow language</span><span><b>03</b>Running, testing and embedding</span></div>
+</section>
+
+<section class="chapter" id="ch-ai-language">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part II · Chapter 02</div>
+    <h1>The Fresco Script AI workflow language</h1>
+    <p class="chapter-lede">A Fresco Script AI source file is at once an execution plan, a hierarchy of agents and a graph a host can draw. The language stays small: quoted prompts describe work, symbols describe structure, and a handful of forms move answers or make exact decisions.</p>
+  </div>
+
+  <p class="lead">Fresco Script AI is a compact S-expression language for constructing systems of language-model agents. Its core idea is separation of concerns: model prompts handle judgment, while arrows, squares, macros and the numeric plane specify how work is arranged and when it runs. Checking and type checking make no provider requests.</p>
+
+  <h2>Reading a program</h2>
+  <table>
+    <thead><tr><th>Form</th><th>Meaning</th><th>Use it to</th></tr></thead>
+    <tbody>
+      <tr><td><code>"question"</code></td><td>Send a prompt to the host</td><td>Request judgment or generation; one written prompt is one potential firing.</td></tr>
+      <tr><td><code>(→ A B)</code> or <code>(&lt;- B A)</code></td><td>Pass the accepted answer from A to B</td><td>Draft, then critique; research, then report. The arrow itself calls no model.</td></tr>
+      <tr><td><code>([M] A B ...)</code></td><td>Run branches in order, then execute mediator M over their results</td><td>Compare independent proposals and synthesize a verdict.</td></tr>
+      <tr><td><code>(% C A B)</code></td><td>Evaluate C locally, then run only A for exact 1 or B for exact 0</td><td>Skip work that is unnecessary. The unselected branch never fires.</td></tr>
+      <tr><td><code>(~ name (x) body)</code></td><td>Define a reusable form by structural substitution</td><td>Share a review or repair procedure across calls.</td></tr>
+      <tr><td><code>(/ provider:model E)</code></td><td>Route one subtree through a host-selected model</td><td>Send one stage to a different provider or local model.</td></tr>
+      <tr><td><code>(? topic)</code></td><td>Consult the run record locally</td><td>Reuse evidence already collected, with zero model calls.</td></tr>
+      <tr><td><code>|...|</code></td><td>Exact deterministic numeric plane</td><td>Arithmetic, comparisons, matrices and gates without inference.</td></tr>
+      <tr><td><code>'</code> and <code>,</code></td><td>Quote syntax and unquote in macro templates</td><td>Return syntax from expansion or splice caller syntax into it.</td></tr>
+      <tr><td><code>&lt;&gt;</code> and <code>(&gt;&lt; ...)</code></td><td>The program as syntax, or generate a program and parse it as Fresco Script AI</td><td>Self-reference, self-improvement and explicit program generation.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Two first programs</h2>
+  <p>The first task needs no provider and no credentials. It defines a reusable comparison, applies an exact gate and returns a number.</p>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">gate.fsct</span>
+        <pre><code>(~ below (value limit) |([less] value limit)|)
+(% (below 3 5) |($ 5 (^ 3))| |0|)</code></pre>
+      </div>
+      <div class="codeblock">
+        <span class="label">sh · inspect and run locally</span>
+        <pre><code>ai check gate.fsct
+ai typecheck gate.fsct
+ai run gate.fsct</code></pre>
+      </div>
+    </div>
+    <div>
+      <p><code>check</code> prints <code>ok</code>. <code>typecheck</code> infers a signature for <code>below</code> and reports the model-call floor. <code>run</code> prints <code>2</code>: <code>^</code> negates 3 and <code>$</code> assembles quantities as addition in the numeric plane. Change the comparison to <code>(below 5 5)</code> and the result becomes <code>0</code>.</p>
+      <p>The second program is a model workflow. Two branches answer first and a mediator receives both answers.</p>
+      <div class="codeblock">
+        <span class="label">review.fsct</span>
+        <pre><code>(["Should we ship?"]
+  "Review the code"
+  "Check the tests")</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="codeblock">
+    <span class="label">sh · structural checks never contact a provider</span>
+    <pre><code>ai check review.fsct
+ai typecheck review.fsct
+ai tree '(["Should we ship?"] "Review the code" "Check the tests")'
+ai fmt review.fsct</code></pre>
+  </div>
+
+  <p><code>tree</code> shows the mediator above both branches, and <code>fmt</code> prints canonical source. Running through Fresco makes the model calls after you configure a provider:</p>
+  <div class="codeblock">
+    <span class="label">sh · run through Fresco</span>
+    <pre><code>fresco script check review.fsct
+fresco script run --dry review.fsct
+fresco script run review.fsct</code></pre>
+  </div>
+
+  <h2>How a run proceeds</h2>
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 2.1 · From source to trace</div>
+      <div class="flow">
+        <div class="node"><span class="tag">1 · parse</span><b>Source to syntax tree</b>UTF-8 source, comments outside prompts, typed parser diagnostics.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">2 · check / typecheck</span><b>Static structure</b>Call floors, contracts and macro expansion analysis. No requests.</div>
+        <div class="arrow">→</div>
+        <div class="node accent"><span class="tag">3 · evaluate</span><b>Ordered orchestration</b>Prompts reach a host model_host. Arrows carry results; gates select one branch.</div>
+        <div class="arrow">→</div>
+        <div class="node graphite"><span class="tag">4 · observe</span><b>Output, events, diagnostics</b>Final value, ordered trace and typed errors returned to the host.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 2.1</b> Checking and type checking stay local. Evaluation hands each model request to the host in program order, so the same source and host responses produce the same event sequence.</figcaption>
+  </figure>
+
+  <div class="grid2 gap-s">
+    <div>
+      <h3>Branch and converge</h3>
+      <p>In <code>([M] A B)</code> every branch runs in source order. The mediator M receives accepted answers labeled <code>RESULT 1</code>, <code>RESULT 2</code> and so on. A refusal or the conventional response <code>nothing</code> is omitted from the result blocks but stays visible in the firing trace. M then executes over those answers and its result becomes the square's result.</p>
+      <div class="codeblock">
+        <span class="label">ai · nested mediator programs</span>
+        <pre><code>(["Produce the final incident report"]
+  (["Summarize the technical investigation"]
+    "Inspect the parser"
+    "Trace the tokenizer regression")
+  (["Summarize customer impact"]
+    "Inspect support tickets"
+    "Check affected releases"))</code></pre>
+      </div>
+    </div>
+    <div>
+      <h3>Gate, do not fan out</h3>
+      <p><code>%</code> is the separate lazy control form. It evaluates its condition and accepts only exact <code>0</code> or <code>1</code> tokens, then runs one continuation. A malformed condition records an <code>InvalidCondition</code> diagnostic and runs neither branch. A square never has this meaning: it always evaluates its branches.</p>
+      <div class="codeblock">
+        <span class="label">ai · exact decision and rescue</span>
+        <pre><code>(% (ready task)
+   (ship task)
+   (hold task))
+
+(%? attempt repair)   ; repair runs only if attempt answered nothing</code></pre>
+      </div>
+      <p>Because only the selected continuation runs, a false gate makes the other branch free.</p>
+    </div>
+  </div>
+
+  <h2>Arrows, composition and mediation</h2>
+  <p>An arrow sends actual answers from left to right. The runtime labels accepted answers and appends them to the next prompt as an <code>INPUT:</code> section; it never rewrites the quoted source text. <code>(&lt;- B A)</code> expresses the same relationship with the consumer written first, so <code>(→ A B)</code> equals <code>(&lt;- B A)</code>. The pure syntax dual <code>^</code> recursively exchanges arrow orientations and is an involution: applying it twice returns the original structure.</p>
+
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 2.2 · Flow and cost</div>
+      <div class="flow">
+        <div class="node"><span class="tag">Prompt</span><b>"Reproduce the bug"</b>1 firing</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Prompt</span><b>"Trace the failing path"</b>Receives INPUT: first result.</div>
+        <div class="arrow">→</div>
+        <div class="node accent"><span class="tag">Prompt</span><b>"Write a root-cause report"</b>Receives INPUT: second result.</div>
+      </div>
+      <div style="height:4mm;"></div>
+      <div class="flow">
+        <div class="node"><span class="tag">Branch A</span><b>"Inspect the implementation"</b>Fires once</div>
+        <div class="node accent" style="flex:0.9;"><span class="tag">Mediator M</span><b>"Combine the reports..."</b>Receives RESULT 1..N, fires once</div>
+        <div class="node"><span class="tag">Branch B</span><b>"Run the relevant tests"</b>Fires once</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 2.2</b> An arrow passes each answer forward. A square runs its branches, then executes its mediator once over the collected results. Squares can be nested.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th>Form</th><th>Minimum model firings</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>"review this"</code></td><td>1</td><td>One written prompt is one firing.</td></tr>
+      <tr><td><code>(→ A B)</code></td><td>A + B</td><td>Both stages run; a two-stage handoff.</td></tr>
+      <tr><td><code>([M] A B)</code></td><td>A + B + M</td><td>All branches run, then the mediator.</td></tr>
+      <tr><td><code>(% C A B)</code></td><td>C + one branch</td><td>The unselected branch never fires.</td></tr>
+      <tr><td><code>(~ name (x) body)</code></td><td>0 by itself</td><td>Costs what its body costs at each use.</td></tr>
+      <tr><td><code>(? topic)</code></td><td>0</td><td>Local record lookup.</td></tr>
+      <tr><td><code>|...|</code></td><td>0</td><td>Exact numeric work without inference.</td></tr>
+    </tbody>
+  </table>
+  <p class="table-note">The type checker reports a floor, not a bill. Token length, provider pricing, retries after a refusal and generated output length all move the final cost.</p>
+
+  <h2>Prompts, groups, symbols and routes</h2>
+  <p>Only a quoted string fires a model agent. A bare atom is a symbol and is never sent to a model; it names a macro or a parameter. Parentheses create a structural and abstraction boundary, and a group returns its final executable form. A group is not an implicit pipeline: use an arrow when answers must flow between expressions.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">ai · per-subtree model routes</span>
+        <pre><code>(/ ollama:qwen4:4b "Summarize locally")
+
+(/ claude:opus5
+  (→ "Research the issue" "Write the decision"))
+
+(/ openrouter:anthropic/claude-opus-4
+  (["Choose the strongest result"]
+    "Try one approach"
+    "Try another approach"))</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>A route binds one whole subtree, including square branches and their mediator. A nested route temporarily overrides its parent and restores it afterward. The selector is opaque to Fresco Script AI: the host decides whether names such as <code>ollama:qwen4:4b</code> are available.</p>
+      <p><code>&amp;</code> receives external input and <code>(&amp;: path)</code> reads a named port. Binding a port with <code>=</code> lets later forms reuse the value; Fresco can park a run in an <code>awaiting input</code> state until a value arrives.</p>
+    </div>
+  </div>
+
+  <h2>Macros and hygiene</h2>
+  <p><code>(~ name (parameter ...) body)</code> defines a named macro abstraction. Expansion substitutes syntax trees, never characters inside prompt strings. Parameters are positional and may be used more than once, so a compact macro can expand into several model calls. Definitions in a group are registered before that group's executable forms run.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">ai · macro with quoted template</span>
+        <pre><code>(
+  (~ twice (work)
+    '(→ ,work ,work))
+
+  (twice "Inspect and improve this code."))</code></pre>
+      </div>
+      <p>Quote (<code>'</code>) returns the quoted syntax as a template during expansion; unquote (<code>,</code>) inserts parsed expressions. A parameter in call-head position enables higher-order macros: <code>(~ apply (worker target) (worker target))</code>. Macros are hygienic: names bound inside a body with <code>=</code> do not capture caller names, except the deliberate anaphoric exemption <code>it</code>.</p>
+    </div>
+    <div>
+      <div class="codeblock">
+        <span class="label">ai · text composition, not extra calls</span>
+        <pre><code>(~ case (self rival)
+  ($ "Make the case that " self
+     " beats " rival "."))
+
+(["Deliver the verdict."]
+  (case "Jay-Z" "Kanye West")
+  (case "Kanye West" "Jay-Z"))</code></pre>
+      </div>
+      <p><code>$</code> interpolates operands into one string and never fires what is inside it. A macro used as text contributes its expanded text without firing, so reusing a value costs no additional call. To carry a model-computed answer into a prompt, use an arrow.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <span class="kicker">Looping with % and recursion</span>
+    <p>Fresco Script AI has no separate recursion operator. A macro may call itself, and a lazy <code>%</code> gate decides whether the recursive call expands. The reference runtime caps each run at 256 macro expansions and reports <code>ExpansionLimit</code> instead of expanding forever. <code>(&lt;/&gt; A)</code> answers A and ends the innermost enclosing <code>{ }</code> space or the whole run, giving an early exit without firing a model.</p>
+  </div>
+
+  <h2>The numeric plane</h2>
+  <p>Bars <code>| ... |</code> mark the exact deterministic plane. Values are integers, rationals and sequences of them; nothing inside fires, so arithmetic, thresholds and branch selection are free. Quantities also support a quarter turn: <code>^</code> negates as a half turn and <code>i</code> satisfies <code>i² = -1</code> without a new operator. Vectors, matrices, determinants, reciprocals and solves are exact.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">ai · exact computations</span>
+        <pre><code>|($ 2 3)|                          5
+|($ 10 (^ 3))|                     7
+|([max] 3 9 4)|                    9
+|([less] 3 5)|                     1
+|([sum] '(2 4 9))|                 15
+|([product] '(1 2) '(3 4))|        11</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>Comparisons answer <code>0</code> or <code>1</code>, which is what <code>%</code> reads. That lets numbers steer ordinary programs with no new control flow. A prompt inside the plane is refused rather than silently interpreted. <code>std/linear</code> builds on the plane with traces, projections, least squares and exact rotations.</p>
+      <div class="codeblock">
+        <span class="label">ai · numeric gate</span>
+        <pre><code>(% |([less] (std-spent) 20)|
+   (carry-on)
+   (stop-here))</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <h2>Memory, spaces and context</h2>
+  <p>Every run keeps a record of evidence, prompts and answers. <code>(? topic)</code> recalls local evidence; <code>(* topic A)</code> runs A and buries what the record held on that topic with a tombstone, so later lookups return the correction while ids stay stable. <code>(@ check A)</code> applies a binary rule at every arrow inside A: after each stage the check sees both sides and answers <code>0</code> or <code>1</code>; a refusal stops the scope and names the edge.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">ai · imaginary space { } and memo !</span>
+        <pre><code>(= route {([cheapest-correct]
+            "Plan through the queue."
+            "Plan through the cache."
+            "Plan through the index.")}
+   (→ route "Write the runbook."))</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>Braces make a boundary whose interior is not remembered by the run. The chosen plan becomes evidence; rejected plans do not flood recall. Memory works normally inside the space, and a memo <code>! </code> written inside reaches the plane shared by later spaces, not the outer run. A space isolates memory, not the world: file edits made by tools are not undone.</p>
+    </div>
+  </div>
+
+  <p>Context queries <code>?&lt; ... &gt;</code> navigate a lossless context archive with token selectors, provenance filters, child/parent splits and span or charge limits. Selections stay local and cost no calls; interpolating one with <code>$</code> sends bounded excerpts while the bound value retains the full selection.</p>
+
+  <h2>A review program</h2>
+  <div class="codeblock long">
+    <span class="label">ai · reusable investigation and validation</span>
+    <pre><code>(
+  (~ investigate (task)
+    (→ task
+       "Identify the earliest incorrect state"
+       "Explain the root cause with evidence"))
+
+  (~ validate (proposal)
+    ([ (→ "Compare all validation results"
+          "List unresolved risks"
+          "Return implementation instructions")
+       (→ proposal "Check whether it fixes the root cause")
+       (→ proposal "Search for regressions")
+       (→ proposal "Design focused regression tests") ]))
+
+  (~ solve-with (worker problem)
+    (→ (validate (→ (worker problem) "Design the smallest safe patch"))
+       "Implement the approved patch"))
+
+  (solve-with investigate
+    "The parser rejects mediator programs containing nested arrows"))</code></pre>
+  </div>
+
+  <p>This combines quoted prompts, reusable macros, a macro passed as an argument, nested arrows, an executable mediator and calls used as pipeline stages. The file is still plain text a reviewer can read without running anything.</p>
+</section>
+
+<section class="chapter" id="ch-ai-running">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part II · Chapter 03</div>
+    <h1>Checking, hosting and embedding the AI engine</h1>
+    <p class="chapter-lede">Fresco Script includes the typed AI workflow engine and exposes its type, category and cost checker through <code>fresco-script --typecheck</code>, the <code>std/ai</code> module and the Rust <code>fresco_script::ai</code> API. Hosts supply the model model_host, the record and every policy decision around tool access and persistence.</p>
+  </div>
+
+  <h2>Checking and running workflows</h2>
+  <p>Fresco Script requires Git and Rust 1.89 or newer. The workspace contains the Fresco Script runtime, the standalone <code>fresco-script</code> CLI and the included AI engine package under <code>engine/</code>. Build and install from a checkout:</p>
+  <div class="codeblock">
+    <span class="label">sh · build and check</span>
+    <pre><code>git clone https://github.com/fmzbl/fresco-script.git
+cd fresco-script
+cargo install --path . --locked --bin fresco-script
+fresco-script --typecheck workflow.fsct
+fresco-script --typecheck typed-script.fsct
+fresco-script --help</code></pre>
+  </div>
+  <p><code>fresco-script --typecheck FILE.fsct</code> auto-detects the grammar. It first compiles the file as Fresco Script and checks every embedded <code>(ai-types ...)</code> block or literal <code>(ai/typecheck "...")</code> call. If compilation fails and the file parses as a standalone typed AI workflow, it resolves imports from the entry directory, <code>FRESCO_SCRIPT_AI_PATH</code> and embedded AI <code>std/*</code> modules, then solves signatures, category diagnostics and the model-call cost floor without executing the program. No provider is contacted.</p>
+
+  <table>
+    <thead><tr><th>Command or surface</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>fresco-script --typecheck FILE.fsct</code></td><td>Auto-detect Fresco Script with embedded <code>ai-types</code> and literal <code>ai/typecheck</code> regions, or a standalone typed AI workflow. Checks types, categories and cost floor. No provider.</td></tr>
+      <tr><td><code>(ai/typecheck value)</code></td><td>Pure binding accepting source string or form list; no OS capability needed, works under <code>--safe</code>.</td></tr>
+      <tr><td><code>(import "std/ai")</code></td><td><code>ai-typecheck</code>, <code>ai-typecheck-ok?</code>, <code>ai-typecheck-diagnostics</code> and the <code>(ai-types FORM ...)</code> macro.</td></tr>
+      <tr><td><code>fresco-script --repl</code> and <code>--eval</code></td><td>Interactive image and inline evaluation with persistent definitions.</td></tr>
+      <tr><td><code>fresco script ...</code></td><td>Fresco host commands for running and checking workflows inside the workspace with configured providers, tools and replay.</td></tr>
+      <tr><td><code>fresco_script::ai</code></td><td>Rust API for <code>parse</code>, <code>format</code>, <code>orchestrate</code>, <code>solve_source</code>, <code>typecheck_source</code> and the type/category/cost types.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Typed regions and the language boundary</h2>
+  <p>The pure binding <code>(ai/typecheck value)</code> is registered by the standalone CLI and <code>OsHost</code> without OS authority. It returns a portable association list with <code>ok</code>, <code>diagnostics</code>, <code>types</code>, <code>declared</code>, <code>fires</code> and <code>weight</code>. A <code>.fsct</code> file can declare typed regions directly with <code>(ai-types ...)</code> and still run normally as Fresco Script:</p>
+  <div class="codeblock">
+    <span class="label">scheme · typed region and check report inside Fresco Script</span>
+    <pre><code>(import "std/ai")
+
+(ai-typecheck-ok? "(~ below (value limit) |([less] value limit)|)")
+(ai-typecheck "(_ f A B) (~ f () (.))")
+
+(ai-types
+  (_ classify Incident Severity)
+  (~ classify (x) "review"))
+
+(display "script also runs normally")</code></pre>
+  </div>
+  <div class="codeblock">
+    <span class="label">sh · check a Fresco Script file with typed AI regions</span>
+    <pre><code>fresco-script --typecheck typed-script.fsct
+fresco-script --safe --eval '(ai/typecheck "(~ below (value limit) |([less] value limit)|)")'</code></pre>
+  </div>
+  <p>The checker reports a lower bound on model calls and a weighted figure when effort rungs are present. The floor is not a bill: retries, longer prompts, generated programs and provider pricing move real spend. In Fresco, dry runs and recorded traces show the path actually taken.</p>
+
+  <h2>Canvas and visual notation</h2>
+  <p>A canvas is the circuit drawn from source, so structure stays visible when macros expand. The visual alphabet is small and consistent:</p>
+  <div class="diagram">
+    <div class="diagram-label">Figure 3.1 · Canvas alphabet in the editor</div>
+    <div class="grid3 gap-s">
+      <div class="node"><span class="tag">o "prompt"</span><b>Prompt or result terminal</b>A quoted prompt or an accepted result.</div>
+      <div class="node"><span class="tag">[M: code]</span><b>Mediator square</b>The mediator program above its branches.</div>
+      <div class="node"><span class="tag">~[f(x)]</span><b>Macro template</b>A named definition containing its body circuit.</div>
+      <div class="node"><span class="tag">[f]</span><b>Expanded-call square</b>A call shown after substitution.</div>
+      <div class="node accent"><span class="tag">→ / ←</span><b>Answer flow</b>Direction of transported answers.</div>
+      <div class="node"><span class="tag">(o "parser") ─[inspect]─o</span><b>Call rendering</b>A macro call shown as a named edge between terminals.</div>
+    </div>
+  </div>
+
+  <h2>Reading answers, refusals and failures</h2>
+  <table>
+    <thead><tr><th>ModelHost outcome</th><th>Meaning</th><th>Runtime behavior</th></tr></thead>
+    <tbody>
+      <tr><td><code>Ok(Some(text))</code></td><td>Answered</td><td>The value continues through the program.</td></tr>
+      <tr><td><code>Ok(None)</code> or exact <code>nothing</code></td><td>Declined</td><td>Absent, not an error. Arrows and mediators omit it from result blocks; the firing trace still shows it.</td></tr>
+      <tr><td><code>Err(message)</code></td><td>Failed</td><td>A real fault surfaced in diagnostics. Production hosts use <code>try_fire</code> to distinguish refusal from failure.</td></tr>
+    </tbody>
+  </table>
+
+  <p>Accepted answers are labeled <code>RESULT 1:</code>, <code>RESULT 2:</code> in execution order. The orchestration result exposes <code>output: Option&lt;String&gt;</code>: <code>→</code> returns its right consumer, <code>&lt;-</code> its left consumer, a square returns its mediator, <code>%</code> returns only the selected branch, a macro call returns its expansion and a group returns its final form. Hosts should display this separately from the full trace.</p>
+
+  <h2>Embedding Fresco Script AI in Rust</h2>
+  <p>The AI engine is included in the <code>fresco-script</code> crate under <code>engine/</code> and re-exported publicly as <code>fresco_script::ai</code>. The host supplies the record, the model_host and every environmental decision; the engine itself performs no network I/O.</p>
+  <div class="codeblock">
+    <span class="label">rust · deterministic host with a test double</span>
+    <pre><code>use fresco_script::ai::{orchestrate, parse, ModelHost, Record};
+
+struct TestModel;
+
+impl ModelHost for TestModel {
+    fn fire(&self, prompt: &str) -&gt; Option&lt;String&gt; {
+        assert_eq!(prompt, "Which release introduced the regression?");
+        Some("v1.4".to_owned())
+    }
+}
+
+fn main() {
+    let program = parse(r#""Which release introduced the regression?"#).unwrap();
+    let mut record = Record::from_texts::&lt;&amp;str&gt;(&amp;[]);
+    let run = orchestrate(&amp;program, &amp;mut record, &amp;TestModel);
+    assert!(run.diagnostics.is_empty());
+    assert_eq!(run.output.as_deref(), Some("v1.4"));
+}</code></pre>
+  </div>
+  <p>For production, set runtime limits, enforce provider timeouts, handle failures explicitly and inspect diagnostics before accepting output. Generated text is untrusted input, especially under <code>(&gt;&lt; ...)</code>, which parses model output as executable Fresco Script AI. Keep the host's limits on expansions, modules, firings and concurrency close to the work.</p>
+
+  <h2>Limits and diagnostics</h2>
+  <div class="cards">
+    <div class="card"><span class="tag">Parser</span><h4>Input bounds</h4><p>Sources larger than 1 MiB or nested deeper than 256 structural or quote levels are rejected before recursive descent. The default runtime nesting limit is 96.</p></div>
+    <div class="card"><span class="tag">Runtime limits</span><h4>Budgets stay explicit</h4><p><code>RuntimeLimits</code> configures macro expansions, module loads, model calls, concurrency and context visits. Convenience defaults are 256 expansions, 64 modules and 1,024 model calls.</p></div>
+    <div class="card"><span class="tag">Diagnostics</span><h4>Typed errors</h4><p>Includes <code>UndefinedMacro</code>, <code>ArityMismatch</code>, <code>ExpansionLimit</code>, <code>InvalidCondition</code> and <code>OracleFailure</code>, retained in the orchestration result and emitted live to observers.</p></div>
+    <div class="card"><span class="tag">Parallel branches</span><h4>Unordered semantics</h4><p>Square branches are semantically unordered, so <code>orchestrate_parallel</code> can evaluate them concurrently against a snapshot of the record, merging answers and events in source order.</p></div>
+  </div>
+
+  <h2>Included AI engine 0.1.0 scope</h2>
+  <p>The 0.1.0 release includes the Fresco Script language runtime, <code>fresco-script</code> CLI, Rust library, the included typed AI workflow engine, checker, reference snapshot and examples. Headline capabilities include the exact numeric plane with rationals, complex quantities and exact linear algebra helpers; learned functions <code>(' block)</code> named by content fingerprint; symbolic memory and memdex indexing; structural context selection; embedded <code>std/*</code> modules; and host-facing libration, borrow, guard and type tools. A learned function asks the host to recall an answer for a routed input, and otherwise runs as its own teacher while the host observes the input and answer. Without a learner attached, the wrapper is the identity.</p>
+
+  <div class="callout neutral">
+    <span class="kicker">Repository references</span>
+    <p>Detailed language documentation lives in <code>docs/REFERENCE.md</code>, <code>docs/ARCHITECTURE.md</code> and <code>docs/COOKBOOK.md</code>. The engine under <code>engine/</code> covers grammar, arrows, mediator squares, percent control, macros, refusal transport, formatting, limits and the type/category/cost checker. Versioning and release policy are in <code>docs/VERSIONING.md</code>.</p>
+  </div>
+</section>

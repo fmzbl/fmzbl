@@ -1,0 +1,81 @@
+<section class="chapter" id="ch-ai-fresco">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part III · Chapter 06</div>
+    <h1>Fresco Script AI inside Fresco</h1>
+    <p class="chapter-lede">Fresco is the primary host for Fresco Script AI workflows, the typed AI layer of Fresco Script, with a source editor with Vim mechanics, tree and canvas views, configured runs, recorded replay, tool authority and per-program run settings.</p>
+  </div>
+
+  <p class="lead">The Source workspace is the default Fresco screen for Fresco Script AI workflows. A <code>.fsct</code> program can be opened in the desktop Source workspace or the terminal buffer, checked and formatted offline with the same engine as <code>fresco-script --typecheck</code>, then run with the selected provider. The same parser, type checker and runtime serve the CLI, editor, detached runs and agent tools.</p>
+
+  <figure class="screenshot">
+    <img src="assets/app/source.png" alt="Fresco visual Source workspace with a Fresco Script AI program open">
+    <figcaption><b>Figure 6.1</b> Fresco visual Source workspace: run and format controls, record and output fields, source, tree and canvas tabs, and live validity status for a Fresco Script AI program.</figcaption>
+  </figure>
+
+  <h2>Editing and navigating a program</h2>
+  <p>Open a file directly with <code>fresco script edit FILE.fsct</code> or from the Source workspace. The terminal editor provides Vim-like normal, insert and command modes; automatic pairs for <code>()</code>, <code>&lt;&gt;</code> and quotes; highlighting for prompts, symbols, arrows, squares and <code>~</code>; <code>%</code> matching; visual character and line selections; and a deliberately limited motion set rather than full Vim plugin compatibility.</p>
+  <table>
+    <thead><tr><th>Command or key</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td><code>/format</code></td><td>Canonical formatting of the current program.</td></tr>
+      <tr><td><code>/run</code></td><td>Execute through the selected model and authority settings.</td></tr>
+      <tr><td><code>/tree</code></td><td>Show the expression hierarchy.</td></tr>
+      <tr><td><code>/canvas</code> and <code>/graph</code></td><td>Show and focus the Fresco Script AI circuit. Scroll, pan or move with <code>hjkl</code>, arrows, Page Up/Down, Home and <code>g</code>. <code>Esc</code> returns to source.</td></tr>
+      <tr><td><code>/panel hide</code>, <code>/panel show</code></td><td>Control panel visibility.</td></tr>
+      <tr><td><code>/chat</code>, <code>/chat!</code></td><td>Switch to chat mode; the exclamation form explicitly discards an unsaved Fresco Script AI buffer.</td></tr>
+      <tr><td><code>:w file.fsct</code>, <code>:q</code>, <code>:q!</code></td><td>Save, quit or discard unsaved edits using Vim command mode.</td></tr>
+    </tbody>
+  </table>
+  <p>The slash palette filters live while typing; Up/Down scroll results, Tab completes and Enter executes. The canvas uses real rows for groups, branches, macro templates, calls, mediators and arrow stages, so vertical and horizontal scrolling both expose structure. Structural context selection, higher-order macros and macro loops remain language features; the visual surface renders what the runtime parsed.</p>
+
+  <h2>Running a program with its own settings</h2>
+  <p>A program can carry how it is run in a <code>config.fsct</code> file beside it. Every Fresco run of that program reads it: terminal runs, the visual desk, the TUI buffer, detached runs, the auto restart supervisor and <code>fresco script resume</code>. The file is read by Fresco and never executed as code; it contains one setting per form.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock long">
+        <span class="label">config.fsct · run options and variables</span>
+        <pre><code>; run options: the fresco script run flags, by name
+(allow-tools)                       ; bare = on
+(auto)                              ; (auto false) = off
+(think max)                         ; --think=max
+(checkpoint "log/run.checkpoint")
+
+; any UPPERCASE name: Fresco config key or env variable
+(FRESCO_AI_MAX_CONCURRENCY 64)
+(FRESCO_MODEL "openrouter:z-ai/glm-5.3-flash")
+(MY_PROGRAM_SETTING on)             ; programs may define their own
+(FRESCO_AI_MAX_CALLS "")           ; empty = unset</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>Run options are the lower-kebab-case flags of <code>fresco script run</code>, including <code>allow-tools</code>, <code>auto</code>, <code>orchestration</code>, <code>chat</code>, <code>sudo</code>, <code>dry</code>, <code>no-think</code>, <code>think</code>, <code>attempts</code>, <code>depth</code>, <code>checkpoint</code> and <code>program-root</code>. Switches are on when written bare or with a truthy word; paths resolve against the directory holding <code>config.fsct</code>.</p>
+      <p>Variables are any <code>UPPER_SNAKE_CASE</code> name. A value may be a bare word or a string; an empty string unsets the variable and returns a Fresco key to its built-in default.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <span class="kicker">Precedence and trust</span>
+    <p>For one run, highest priority is: flags typed on that command line, then <code>config.fsct</code>, then the process environment, then <code>settings.env</code>, then <code>fresco/config</code>, then documented defaults. A run that uses a config prints <code>config PATH</code> as its first line. Because <code>(allow-tools)</code> grants file and command tools to every run of every program beneath that directory, treat <code>config.fsct</code> like a script and review files you did not write.</p>
+  </div>
+
+  <p>Discovery uses the nearest <code>config.fsct</code> in the program directory or any parent. Override explicitly with <code>fresco script run --config=ops/fast.fsct main.fsct</code>, disable with <code>--no-config</code>, or set <code>FRESCO_PROGRAM_CONFIG</code>. A malformed file stops the run with file and line rather than silently running a different way. <code>settings.env</code> is a separate variables-only file of <code>KEY = value</code> lines that yields to the process environment; it is suited to defaults a person may override by exporting.</p>
+
+  <h2>Watching, durably pausing and replaying</h2>
+  <p>Fresco records each run's firing trace, diagnostics, tool activity and final output. Opening a recorded run lets you select a step and replay the trace without calling the model again. For live work, the Fresco Script AI workspace exposes the expression tree and the canvas circuit with their cost and structure.</p>
+  <div class="cards">
+    <div class="card"><span class="tag">Prompt journal</span><h4>CHECKPOINT</h4><p>A hosted child shares one prompt journal through <code>FRESCO_AI_CHECKPOINT</code>. Auto mode retries from the checkpoint after a failed step when configured.</p></div>
+    <div class="card"><span class="tag">Input port</span><h4>INLET SIDECAR</h4><p>Runs paused on <code>&amp;</code> await input through <code>FRESCO_AI_INLET</code>. Delivering a value resumes from the exact point where execution stopped.</p></div>
+    <div class="card"><span class="tag">Supervisor</span><h4>DIRECTIVE SIDECAR</h4><p>Supervisor directives use <code>FRESCO_AI_DIRECTIVE</code>, while detached runs register in the process registry with logs and process-group control.</p></div>
+    <div class="card"><span class="tag">Isolation</span><h4>GIT WORKTREES</h4><p>Parallel tool-using branches can run in isolated Git worktrees when <code>FRESCO_AI_GIT_WORKTREES</code> is enabled.</p></div>
+  </div>
+
+  <h2>Fresco Script AI during an agent turn</h2>
+  <p>An agent can evaluate a bounded Fresco Script AI program during a turn through the <code>ai_eval</code> tool. It uses the same runtime with model calls capped and no Fresco tools or external modules. This lets an agent perform exact numeric checks or structured workflow steps without receiving ambient file or shell authority through the evaluated program.</p>
+
+  <h2>Saved programs as symbols</h2>
+  <p>A saved Fresco Script AI program can be imported by name as a symbol. Fresco resolves <code>(# engineering)</code> to <code>~/.fresco/symbols/engineering.fsct</code> and can resolve a saved-symbol folder recursively; an exact <code>engineering.fsct</code> wins when both exist. The bundled <code>std/</code> namespace is reserved for embedded standard library modules and never consults host storage, so <code>(# std/linear)</code> behaves identically under every host.</p>
+
+  <h2>Context and structural tools</h2>
+  <p>Fresco Script AI keeps structural context selection, macro loops, deterministic mediation, symbolic memory and the record calculus available to hosts. A mediator written only with pure symbols, such as <code>[verified-root-cause]</code>, asks for no work: it names what answers must be about, and the calculus judges deterministically without a model firing. This is useful when an answer should be chosen structurally rather than rewritten by another agent.</p>
+</section>

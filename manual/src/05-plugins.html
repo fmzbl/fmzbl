@@ -1,0 +1,233 @@
+<section class="chapter" id="ch-plugins">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part III · Chapter 07</div>
+    <h1>Plugins and programmable configuration</h1>
+    <p class="chapter-lede">A plugin extends Fresco without changing Fresco itself: one plain text file or a project directory written in Fresco Script. The same capability-checked host runs plugins, startup scripts and project configuration.</p>
+  </div>
+
+  <p class="lead">There is no separate plugin SDK or build toolchain. A plugin is a <code>.fsct</code> entry file with one <code>(plugin "name" ...)</code> form, or a directory whose <code>plugin.fsct</code> imports supporting modules. Fresco decides when each hook runs: from the command line, the Plugins page, an event, a schedule or an Scheduler tool.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">shout.fsct · smallest useful plugin</span>
+        <pre><code>(plugin "shout"
+  (version "0.1.0")
+  (hook run (text) (string-upcase text)))</code></pre>
+      </div>
+      <div class="codeblock long">
+        <span class="label">sh · isolated lab check, try, install, run</span>
+        <pre><code>lab=$(mktemp -d)
+cd "$lab"
+export FRESCO_CATALOG="$lab"
+export FRESCO_SESSION_DIR="$lab/sessions"
+mkdir -p "$FRESCO_CATALOG"
+
+fresco plugin check shout.fsct
+fresco plugin try shout.fsct run 'hello'
+fresco plugin install shout.fsct
+fresco plugin run shout run 'hello'
+fresco plugin list</code></pre>
+      </div>
+    </div>
+    <div>
+      <p><code>check</code> prints <code>shout ok</code>. Both <code>try</code> and <code>run</code> print <code>HELLO</code>. <code>try</code> uses fresh in-memory state and default settings without touching an installation. <code>install</code> copies the source into the active registry and compiles its hooks; saving your editable source later does not update the installed copy until you run <code>fresco plugin update</code>.</p>
+      <p>Use <code>fresco plugin new NAME</code> to scaffold a working file. Use <code>fresco plugin new --project NAME</code> or <code>--template ID</code> for a directory project with templates <code>blank</code>, <code>panel</code>, <code>canvas</code>, <code>automation</code> or <code>multi-module</code>.</p>
+    </div>
+  </div>
+
+  <figure class="screenshot">
+    <img src="assets/app/plugins.png" alt="Fresco Plugins page with installed plugin list and hook form">
+    <figcaption><b>Figure 7.1</b> The Plugins page in Fresco Visual: Project and Global scopes, install from file or catalog, run due schedules, restore defaults, and run an installed hook from a generated form.</figcaption>
+  </figure>
+
+  <h2>Settings, pages, tools and hooks</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">greet.fsct · one hook, four surfaces</span>
+        <pre><code>(plugin "greet"
+  (version "0.1.0")
+  (setting greeting "Hello")
+  (page "Write a greeting" greet)
+  (tool greet "Format a greeting for a name. No external effects.")
+  (hook greet (name)
+    (string-append (fresco/setting "greeting") ", " name "!")))</code></pre>
+      </div>
+      <div class="codeblock">
+        <span class="label">sh · settings and installed execution</span>
+        <pre><code>fresco plugin check greet.fsct
+fresco plugin try greet.fsct greet Ada
+fresco plugin install greet.fsct
+fresco plugin set greet greeting Welcome
+fresco plugin run greet greet Ada
+fresco plugin reset greet</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>The hook body is plain Fresco Script: the last expression is the result. <code>greeting</code> is editable text with a default, <code>page</code> adds a form to the Plugins page, and <code>tool</code> publishes the hook in the Scheduler tool catalog. Settings are stored per installation in plain text in <code>state.json</code> (each up to 4096 bytes) and should never hold credentials.</p>
+      <p>A hook can also be called through <code>run</code>, <code>try</code> or <code>pipe</code> regardless of whether it has a page or tool. <code>pipe</code> reads stdin lines, calls the hook once per line and skips <code>#f</code> results.</p>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>Manifest form</th><th>Meaning and validation</th></tr></thead>
+    <tbody>
+      <tr><td><code>(plugin "name" ...)</code></td><td>The only top-level form. Name uses ASCII letters, digits, <code>-</code> and <code>_</code>, starting with a letter or digit.</td></tr>
+      <tr><td><code>(api 1)</code></td><td>Optional once. API 1 is the default and only accepted version.</td></tr>
+      <tr><td><code>(version "X.Y.Z")</code></td><td>Optional once; validated as Semantic Versioning. Omitted legacy manifests default to 0.1.0.</td></tr>
+      <tr><td><code>(hook name (arg ...) expr ...)</code></td><td>Fixed-arity entry point. Unique name, distinct parameter symbols, at least one body expression.</td></tr>
+      <tr><td><code>(setting key "default")</code></td><td>Declares editable text up to 4096 bytes in the installation state.</td></tr>
+      <tr><td><code>(page "Title" hook)</code></td><td>Adds a form to the Plugins page; hook parameters label the fields.</td></tr>
+      <tr><td><code>(tool hook "Description")</code></td><td>Publishes a hook in the Scheduler tool catalog with an honest side-effect description.</td></tr>
+      <tr><td><code>(on "topic" hook)</code></td><td>Subwriters a hook to an event topic. Subscribing grants no authority by itself.</td></tr>
+      <tr><td><code>(every seconds hook)</code></td><td>Schedules a zero-argument hook at a positive integer interval.</td></tr>
+      <tr><td><code>(capability name)</code></td><td>Requests one host capability, declared once, checked before each gated call.</td></tr>
+    </tbody>
+  </table>
+  <p class="table-note">Manifest limits: exactly one top-level plugin form, 256 KiB file maximum, unknown clauses or duplicate declarations fail validation, and hook references are resolved after all clauses are read.</p>
+
+  <h2>Capabilities and host procedures</h2>
+  <p>A capability is a declaration checked by the host before a gated operation runs. Pure Fresco Script, <code>fresco/say</code>, <code>fresco/setting</code> and <code>fresco/json</code> need no capability; denied calls return an error and are appended to the host denial audit.</p>
+  <table class="compact">
+    <thead><tr><th>Capability</th><th>Gates</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>record-read</code></td><td><code>fresco/lines</code>, <code>fresco/line</code>, <code>fresco/recall</code></td><td>Reads the instance's private record.</td></tr>
+      <tr><td><code>record-write</code></td><td><code>fresco/append</code></td><td>Appends text and returns the first added zero-based line ID.</td></tr>
+      <tr><td><code>state</code></td><td><code>fresco/get</code>, <code>fresco/put</code></td><td>Persistent key/value data for the installation.</td></tr>
+      <tr><td><code>propose</code></td><td><code>fresco/propose</code></td><td>Queues a human-reviewed request for a connector.</td></tr>
+      <tr><td><code>app</code></td><td><code>fresco/app</code></td><td>Queues a reviewed structured application operation.</td></tr>
+      <tr><td><code>ai</code></td><td><code>fresco/ai</code></td><td>Runs a bounded local Fresco Script AI workflow with no model, imports or external resources.</td></tr>
+      <tr><td><code>observe</code></td><td><code>fresco/read</code>, host topics <code>app.tab</code>, <code>app.activity</code>, <code>app.operation</code></td><td>Receives an immutable UI snapshot and visual host read-only events. Can expose sensitive data.</td></tr>
+      <tr><td><code>chat</code></td><td><code>scheduler.route</code> subscription</td><td>Receives eligible local message text and may advise routing. Never grants execution authority.</td></tr>
+      <tr><td><code>rewrite</code></td><td><code>fresco/source</code>, <code>fresco/rewrite</code>, <code>fresco/files</code>, <code>fresco/rewrite-bundle</code></td><td>Reads loaded source or bundle and queues a reviewed replacement.</td></tr>
+      <tr><td><code>computer</code></td><td><code>fresco/computer</code></td><td>Calls the audited desktop engine; still requires operator consent and never bypasses engine policy.</td></tr>
+      <tr><td><code>desktop-observe</code></td><td><code>desktop/*</code> observation bindings</td><td>Read-only desktop session, screen/window info, screenshots, clipboard-get and wait helpers.</td></tr>
+      <tr><td><code>graphics-write</code></td><td><code>graphics/snapshot</code></td><td>Write rendered graphics snapshots into an explicit directory. Pure scene construction, queries and SVG/HTML/PNG bytes need no capability.</td></tr>
+      <tr><td><code>desktop-control</code></td><td><code>desktop/*</code> control bindings</td><td>Pointer, keyboard, clipboard-set, launch, window activation and process control under consent.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Single files and directory projects</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">text · directory project layout</span>
+        <pre><code>my-project/
+  plugin.fsct        # exactly one (plugin "name" ...) form
+  lib/*.fsct         # shared definitions and macros
+  README.md          # optional supporting text
+  assets/...         # optional small text assets</code></pre>
+      </div>
+      <p>A directory project imports shared modules with <code>(import "lib/name")</code> or <code>(import (lib name))</code>, or includes a file with <code>(include "lib/name.fsct")</code>. Included files may declare top-level <code>define</code> and <code>define-syntax</code> definitions and macros; hooks call them directly. Splitting a plugin into files never adds authority because modules share the plugin's capabilities.</p>
+    </div>
+    <div>
+      <p>Resolution is sandboxed to the bundle: absolute paths, <code>..</code>, backslashes, symlinks, special files and escapes are rejected. Limits are 128 files, 256 KiB per file, 1 MiB total, 8 directory levels and at most 64 distinct imported modules. Supporting files are UTF-8 text and errors name the source file and line where available.</p>
+      <p>Installed single-file plugins keep the legacy <code>manifest.fsct</code> filename; directory projects install under <code>&lt;plugin&gt;/source/plugin.fsct</code> plus supporting files. Update, self-rewrite apply and rollback replace the full bundle under the installation lock. A single-file backup is <code>previous.fsct</code>; a directory backup is a complete <code>previous/</code> directory.</p>
+    </div>
+  </div>
+
+  <h2>Lifecycle and command reference</h2>
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 7.2 · From source file to dispatched hook</div>
+      <div class="flow">
+        <div class="node"><span class="tag">Author</span><b>Single file or project</b><code>fresco plugin new</code> scaffolds a file or directory with version 0.1.0.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Validate</span><b>check and try</b>Parse, compile and run hooks with fresh in-memory state and default settings.</div>
+        <div class="arrow">→</div>
+        <div class="node accent"><span class="tag">Install</span><b>Project or global scope</b>Copies source or bundle, compiles hooks and records version and fingerprint.</div>
+        <div class="arrow">→</div>
+        <div class="node graphite"><span class="tag">Dispatch</span><b>Host decides when</b>CLI, page form, event, schedule or Scheduler tool. Every capability call is checked and audited.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 7.2</b> A plugin never schedules its own authority. The host owns dispatch, validation, scope, settings and audit.</figcaption>
+  </figure>
+
+  <table class="compact">
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>fresco plugin new [--project] [--template ID] NAME</code></td><td>Writes a starter <code>NAME.fsct</code> or project directory; refuses to replace an existing path.</td></tr>
+      <tr><td><code>fresco plugin check FILE|DIR</code></td><td>Validates a file or directory project and prints <code>NAME ok</code>.</td></tr>
+      <tr><td><code>fresco plugin try FILE|DIR HOOK [ARG ...]</code></td><td>Runs a hook from source with fresh state and defaults, without installing.</td></tr>
+      <tr><td><code>fresco plugin install FILE|DIR</code></td><td>Installs into the active scope; refuses to overwrite an existing name.</td></tr>
+      <tr><td><code>fresco plugin update FILE|DIR</code></td><td>Replaces the same-name source or bundle while keeping settings and stored data.</td></tr>
+      <tr><td><code>fresco plugin run NAME HOOK [ARG ...]</code></td><td>Runs a hook on the installed copy with saved settings and state.</td></tr>
+      <tr><td><code>fresco plugin pipe NAME HOOK</code></td><td>Reads stdin lines and calls the hook once per line; skips <code>#f</code> results.</td></tr>
+      <tr><td><code>fresco plugin set|settings|reset NAME ...</code></td><td>Changes, prints or restores declared settings.</td></tr>
+      <tr><td><code>fresco plugin list|disable|enable|remove NAME</code></td><td>Shows status, hooks, scope, version and fingerprint; pauses, resumes or removes an installation.</td></tr>
+      <tr><td><code>fresco plugin emit TOPIC [ARG ...]</code></td><td>Sends an event to every enabled subscriber in installation-name order.</td></tr>
+      <tr><td><code>fresco plugin tick</code></td><td>Runs due scheduled hooks once.</td></tr>
+      <tr><td><code>fresco plugin restore-defaults</code></td><td>Restores removed bundled plugins and enables disabled bundled ones.</td></tr>
+      <tr><td><code>fresco plugin --global ...</code></td><td>Selects the shared global registry instead of the active project's registry.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Reviewed self-rewrites</h2>
+  <p>Plugins with <code>(capability rewrite)</code> can propose a replacement manifest or bundle, but they never apply it themselves. A proposal binds to the active source fingerprint and must carry a strictly greater version. Approval is separate from apply, stale-parent proposals cannot apply, and rollback restores the previous applied revision while keeping an append-only event log. Commands include <code>fresco plugin proposals</code>, inspect, approve or reject, <code>apply</code>, <code>previous</code>, <code>rollback</code> and <code>previous-bundle NAME</code>. Every update and revision record keeps version and <code>ks-</code> fingerprint provenance.</p>
+
+  <h2>Programmable configuration: fresco.fsct and config.fsct</h2>
+  <p>Fresco has a programmable configuration layer in Fresco Script. A global init at <code>$FRESCO_HOME/fresco.fsct</code> (default <code>~/.fresco/fresco.fsct</code>) reshapes Fresco at startup, and a project or portfolio <code>config.fsct</code> loads after it and overrides it. Both are ordinary Fresco Script programs run by the same capability-checked host as plugins, with no ambient file, network or shell access.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">~/.fresco/fresco.fsct · global init</span>
+        <pre><code>(define (machine-model)
+  (if (fresco/project)
+      "ollama:qwen3:4b"
+      "openrouter:z-ai/glm-5.3-flash"))
+
+(fresco/set "FRESCO_THINK" "low")
+(fresco/set "FRESCO_MODEL" (machine-model))
+(fresco/notify (string-append "Fresco ready in " (fresco/home)))</code></pre>
+      </div>
+      <div class="codeblock">
+        <span class="label">&lt;project&gt;/.catalog/config.fsct · project defaults</span>
+        <pre><code>(fresco/set "FRESCO_MODEL" "ollama:qwen3:14b")
+(fresco/set "FRESCO_AI_MAX_CONCURRENCY" "1")</code></pre>
+      </div>
+    </div>
+    <div>
+      <p><strong>Discovery.</strong> First the global script at <code>$FRESCO_HOME/fresco.fsct</code>. Then at most one project script: the nearest <code>config.fsct</code> walking upward from the working directory, stopping at the active project root, or otherwise the project's <code>.catalog/config.fsct</code>. The project script wins when both set a value. Missing files are skipped silently.</p>
+      <p><strong>Precedence.</strong> Fresco loads <code>fresco/config</code> and credentials first, then runs the scripts before command dispatch. <code>(fresco/set KEY VALUE)</code> sets a process-local runtime override for this process and every child it launches, while <code>(fresco/save KEY VALUE)</code> persists to <code>fresco/config</code> using the same validation as <code>fresco config set</code>.</p>
+      <p>Scaffold with <code>fresco catalog init</code> for a project or <code>fresco config init</code> for the global file. Inspect with <code>fresco config scripts</code> and <code>fresco script check FILE.fsct</code>.</p>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>Host binding</th><th>Capability</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>(fresco/get key)</code></td><td><code>config-read</code></td><td>Effective value of a known setting: environment, then <code>fresco/config</code>, else <code>#f</code>.</td></tr>
+      <tr><td><code>(fresco/set key value)</code></td><td><code>config-runtime</code></td><td>Process-local override; empty value removes it. Known uppercase keys only.</td></tr>
+      <tr><td><code>(fresco/save key value)</code></td><td><code>config-write</code></td><td>Validate and persist a setting to <code>fresco/config</code>.</td></tr>
+      <tr><td><code>(fresco/config-path)</code>, <code>(fresco/home)</code></td><td><code>paths</code></td><td>Path of the persistent config file and resolved <code>$FRESCO_HOME</code>.</td></tr>
+      <tr><td><code>(fresco/project)</code>, <code>(fresco/script-path)</code></td><td><code>paths</code></td><td>Active project root or <code>#f</code>; script file or <code>#f</code> for eval or stdin.</td></tr>
+      <tr><td><code>(fresco/notify text)</code></td><td><code>notify</code></td><td>Emit a notice to stderr.</td></tr>
+      <tr><td><code>(fresco/policy-get key)</code>, <code>(fresco/policy-set key value)</code></td><td><code>policy</code></td><td>Read or set a process-local Portfolio policy override.</td></tr>
+      <tr><td><code>(fresco/ai source input)</code></td><td><code>ai</code></td><td>Run Fresco Script AI with input as data inlet, no model, no imports; each limited to 64 KiB.</td></tr>
+      <tr><td><code>(fresco/knowledge action argument limit)</code></td><td>none</td><td>Read-only search or read of compiled-in Fresco documentation.</td></tr>
+    </tbody>
+  </table>
+  <p><code>fresco/app</code> and <code>fresco/plugin</code> are available to the general <code>fresco script</code> host but not granted to configuration startup by default, so startup never blocks on a window or runs a plugin implicitly.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">project config.fsct · Portfolio policy override</span>
+        <pre><code>(define (seconds text) (string->number text))
+(fresco/policy-set "turn-ceiling.build"
+                 (number->string (seconds "3600")))
+(fresco/notify "Long build ceiling active for this project")</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>The bundled <code>portfolio.fsct</code> policy supplies defaults, then <code>fresco.fsct</code> and project <code>config.fsct</code> override them in order. Policy overrides are process-local, not persistent settings, so a project can reshape its runs without rewriting the user's <code>fresco/config</code>. Currently wired: <code>turn-ceiling</code> for <code>watcher</code>, <code>routine</code>, <code>review</code> and <code>build</code> turns; other hooks are extension points and not accepted silently.</p>
+    </div>
+  </div>
+
+  <div class="callout neutral">
+    <span class="kicker">Errors and safety</span>
+    <p>A malformed configuration script never crashes Fresco. Diagnostics carry file, line and message; forms before the failure keep their effects and later forms in that script do not run. A broken global script still allows the project script to run. Scripts are limited to 256 KiB of source and run under the cooperative call watchdog. Under <code>FRESCO_TEST_SANDBOX</code> automatic configuration loading is suppressed unless a fixture sets <code>FRESCO_CONFIG_SCRIPT_ALLOW_TEST=1</code>.</p>
+  </div>
+</section>

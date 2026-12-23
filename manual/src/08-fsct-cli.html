@@ -1,0 +1,183 @@
+<section class="part">
+  <div class="part-top"><div class="part-num">Part IV · Fresco Script</div><div class="part-scope">Standalone language runtime</div></div>
+  <div class="part-main">
+    <h1>A language<br>built for hosts</h1>
+    <p class="part-lede">Fresco Script is a standalone language and runtime for automation, terminal tools, services and embedded scripting. Run a <code>.fsct</code> program with <code>fresco-script</code>, or give it only the authority a host chooses.</p>
+  </div>
+  <div class="part-chapters"><span><b>10</b>Fresco Script and the fresco-script CLI</span><span><b>11</b>Language, modules and standard library</span><span><b>12</b>Host capabilities, embedding and versioning</span></div>
+</section>
+
+<section class="chapter" id="ch-fsct-cli">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part IV · Chapter 10</div>
+    <h1>Fresco Script and the fresco-script CLI</h1>
+    <p class="chapter-lede">Fresco Script is a Scheme-based language with a portable data boundary, an embedded standard library, the Fresco Script AI engine and typechecker, and capability-checked host effects. The <code>fresco-script</code> binary is its standalone command line.</p>
+  </div>
+
+  <p class="lead">A <code>.fsct</code> program takes a list of string arguments named <code>args</code> and returns one portable value. It can run from the command line with explicit OS capabilities, or inside a host sandbox with zero ambient authority until the host grants capability-checked bindings. The same engine powers standalone scripts, Fresco plugins and <code>fresco.fsct</code> or <code>config.fsct</code> configuration scripts.</p>
+
+  <h2>The three cooperating layers</h2>
+  <figure>
+    <div class="diagram dark">
+      <div class="diagram-label">Figure 10.1 · Fresco Script architecture</div>
+      <div class="flow">
+        <div class="node accent"><span class="tag">Layer 1</span><b>Language core</b>A safe Steel Scheme foundation with syntax, macros, closures, proper tail calls, continuations, exceptions, records, pattern matching, in-memory ports, multiple values, dynamic parameters and pure data.</div>
+        <div class="node"><span class="tag">Layer 2</span><b>Fresco Script AI engine</b>Uses the embedded <code>fresco-script-ai</code> crate for module names, resolution, FNV-1a fingerprints, parsing, formatting, records, orchestration and type/category/cost checking.</div>
+        <div class="node graphite"><span class="tag">Layer 3</span><b>Host capabilities</b><code>HostDispatch</code> is the only effect seam. Embedded runtimes start with no authority; the CLI registers an explicit standard OS host or a restricted subset.</div>
+      </div>
+      <div style="height:4mm;"></div>
+      <div class="flow">
+        <div class="node soft"><span class="tag">Program</span><b>Source, modules, provenance</b>Entry hook receives <code>args</code>, returns portable <code>Value</code>.</div>
+        <div class="arrow">→</div>
+        <div class="node soft"><span class="tag">Runtime</span><b>Engine + host + timeout</b>Steel backend by default; replaceable engine contract; cooperative watchdog.</div>
+        <div class="arrow">→</div>
+        <div class="node soft"><span class="tag">Boundary</span><b>Portable values only</b>Nil, bool, i64, string, symbol, pair/list, vector snapshot.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 10.1</b> The runtime never touches files, processes or the network directly. Every effect crosses <code>HostDispatch</code>, where the host validates and authorizes it.</figcaption>
+  </figure>
+
+  <h2>Install and run</h2>
+  <p>Requirements are Rust and Cargo (edition 2021). The crate has two dependencies: <code>steel-core 0.8.3</code> and the real <code>fresco-script-ai</code> crate. The package builds two binaries: canonical <code>fresco-script</code> and compatibility <code>fresco-script</code>.</p>
+  <div class="codeblock">
+    <span class="label">sh · build and install</span>
+    <pre><code>git clone https://github.com/fmzbl/fresco-script.git
+cd fresco-script
+cargo build --release --locked
+cargo install --path . --locked --bin fresco-script
+
+fresco-script --check examples/invoice.fsct
+fresco-script examples/invoice.fsct 120 80
+# 200
+echo '(-> args car string-upcase)' | fresco-script - hello
+# HELLO
+fresco-script --eval '(-> args car string-upcase)' hello
+# HELLO
+fresco-script --repl</code></pre>
+  </div>
+  <p>Inside the Fresco workspace the same crate is available as <code>cargo run -p fresco-script -- fresco-script/examples/invoice.fsct 120 80</code>. The public site installer <code>curl -fsSL https://fmzbl.com/install/fresco-script.sh | sh</code> installs <code>fresco-script</code> from the default branch; pin tag <code>v0.1.0</code> or a release asset for reproducible use.</p>
+
+  <h2>Command-line interface</h2>
+  <div class="codeblock">
+    <span class="label">text · synopsis</span>
+    <pre><code>fresco-script [OPTIONS] FILE.fsct [ARG ...]
+fresco-script [OPTIONS] - [ARG ...]
+fresco-script [OPTIONS] --eval EXPR [ARG ...]
+fresco-script [OPTIONS] --repl
+fresco-script --fingerprint FILE.fsct
+fresco-script --typecheck FILE.fsct</code></pre>
+  </div>
+
+  <table>
+    <thead><tr><th>Option</th><th>Behavior</th></tr></thead>
+    <tbody>
+      <tr><td><code>--check</code></td><td>Parse, resolve imports and compile without calling the entry hook. Module definitions needed to compile the entry are evaluated.</td></tr>
+      <tr><td><code>--eval EXPR</code>, <code>-e EXPR</code></td><td>Evaluate inline source. Relative imports resolve from the current directory. Everything after EXPR is <code>args</code> data, even if it starts with <code>-</code>.</td></tr>
+      <tr><td><code>--repl</code></td><td>Interactive multi-line REPL. Definitions and loaded modules persist in one runtime; errors print and keep the session alive. Cannot combine with a script file, <code>--check</code> or <code>--fingerprint</code>.</td></tr>
+      <tr><td><code>--fingerprint FILE</code></td><td>Resolve imports and print deterministic provenance: schema, language version, engine, entry source fingerprint and each dependency fingerprint. Does not execute the hook.</td></tr>
+      <tr><td><code>--typecheck FILE</code> (alias <code>--ai-typecheck</code>)</td><td>For <code>.fsct</code> files, first compile the Fresco Script source without executing it and typecheck every embedded <code>(ai-types ...)</code> block or literal <code>(ai/typecheck "...")</code> call. If compilation fails and the source parses as a standalone typed AI workflow, resolve its imports and run the included Fresco Script AI type, category and cost checker without executing the program. Prints solved signatures, declared/inferred counts and the model-call cost floor; errors exit with code 1. Cannot be combined with <code>--check</code>, <code>--fingerprint</code>, <code>--repl</code> or <code>--eval</code>.</td></tr>
+      <tr><td><code>--safe</code></td><td>Grant no OS capabilities. The script still runs and prints its result; the pure <code>ai/typecheck</code> binding also remains available.</td></tr>
+      <tr><td><code>--allow LIST</code></td><td>Grant an explicit comma or whitespace list: <code>fs</code>, <code>fs-read</code>, <code>fs-write</code>, <code>process</code>, <code>env</code>, <code>net</code>, <code>time</code>, <code>random</code>, <code>terminal</code>, <code>all</code>, <code>safe</code>/<code>none</code>. Overrides earlier capability flags.</td></tr>
+      <tr><td><code>--timeout SECS</code></td><td>Positive integer seconds for the cooperative per-call deadline. CLI default is 30 s; <code>FRESCO_SCRIPT_TIMEOUT</code> supplies the value when the flag is absent; the flag wins.</td></tr>
+      <tr><td><code>-</code></td><td>Read source from stdin.</td></tr>
+      <tr><td><code>--help</code>, <code>-h</code>; <code>--version</code>, <code>-V</code></td><td>Usage and version, reporting the invoked program name (<code>fresco-script</code> or alias).</td></tr>
+      <tr><td><code>--</code></td><td>Ends option parsing before a file path; everything after the file is data, including flag-shaped strings and source code.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Fresco Script AI type and cost checking</h2>
+  <p>Fresco Script surfaces the Fresco Script AI typechecker three ways: <code>fresco-script --typecheck FILE</code> on the command line for <code>.fsct</code> files, with automatic detection of Fresco Script sources with embedded Fresco Script AI types and standalone typed AI workflows; the pure <code>(ai/typecheck value)</code> binding (source string or form list) and the host-backed <code>std/ai</code> wrappers and <code>ai-types</code> macro <code>ai-typecheck</code>, <code>ai-typecheck-ok?</code> and <code>ai-typecheck-diagnostics</code>; and Rust re-exports <code>solve_source</code>, <code>typecheck_source</code>, <code>typecheck</code>, <code>solve</code>, <code>signatures</code>, <code>check_categorical</code> and <code>normalize_categorical</code>. The binding requires no OS capability, works under <code>--safe</code> and returns an association list with <code>ok</code>, <code>diagnostics</code>, <code>types</code>, <code>declared</code>, <code>fires</code> and <code>weight</code>.</p>
+  <div class="codeblock">
+    <span class="label">sh · check Fresco Script AI types without running</span>
+    <pre><code>fresco-script --typecheck workflow.fsct
+fresco-script --typecheck typed-script.fsct
+fresco-script --safe --eval '(ai/typecheck "(~ below (value limit) |([less] value limit)|)")'</code></pre>
+  </div>
+
+  <h2>Capabilities and output</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <p>The standalone CLI grants all eight standard capabilities by default: <code>fs-read</code>, <code>fs-write</code>, <code>process</code>, <code>env</code>, <code>net</code>, <code>time</code>, <code>random</code> and <code>terminal</code>. Scripts run with the user's OS privileges, and restrictions are explicit with <code>--safe</code> or <code>--allow</code>. <code>fs</code> expands to read and write; <code>all</code> grants everything; <code>safe</code> or <code>none</code> grants nothing.</p>
+      <p>Options are parsed before the file or <code>--</code>. Arguments are never interpolated into source. A leading <code>#!</code> shebang line is ignored, so <code>#!/usr/bin/env fresco-script</code> scripts work directly.</p>
+    </div>
+    <div>
+      <p>A top-level string result prints literally plus a newline; other values print in written form. Diagnostics go to stderr prefixed <code>fresco-script: </code> (or the invoked name) with exit code 1. The standalone CLI does not auto-load <code>fresco.fsct</code> or <code>config.fsct</code>, though it uses those names as conventions for Fresco hosts.</p>
+      <div class="codeblock">
+        <span class="label">scheme · invoice.fsct</span>
+        <pre><code>; Compute integer cents. Input is a sequence of line totals.
+(define (sum lines total)
+  (if (null? lines) total
+      (let ((amount (string->number (car lines))))
+        (if (and (integer? amount) (>= amount 0))
+            (sum (cdr lines) (+ total amount))
+            "Expected nonnegative integer cents"))))
+(sum args 0)</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <h2>Capability boundary: standalone versus embedded</h2>
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 10.2 · Same runtime, different initial authority</div>
+      <div class="grid2 gap-s">
+        <div class="node soft">
+          <span class="tag">Standalone CLI</span>
+          <b>Explicit OS host by default</b>
+          <p style="margin:1mm 0 0;">Registers all eight capabilities with the user's privileges. <code>--safe</code> and <code>--allow LIST</code> narrow them. Filesystem resolver confines imports to the entry directory, rejects symlink escapes and enforces size and module limits.</p>
+        </div>
+        <div class="node accent">
+          <span class="tag">Embedded runtime / plugins</span>
+          <b>Zero ambient authority</b>
+          <p style="margin:1mm 0 0;">Starts with an empty host. The host registers named bindings with arity 0 to 3 and validates every call. Imported host-backed <code>std/*</code> modules require the matching <code>os/*</code> bindings; pure modules work with an empty host.</p>
+        </div>
+      </div>
+      <div style="height:3mm;"></div>
+      <div class="flow">
+        <div class="node"><span class="tag">Timeout</span><b>CLI default 30 s</b>Cooperative per-call deadline. <code>--timeout</code> or <code>FRESCO_SCRIPT_TIMEOUT</code> changes it. Practical for helpers invoking external commands.</div>
+        <div class="node"><span class="tag">Timeout</span><b>Embedded default 2 s</b><code>Runtime::with_timeout_ms</code> or <code>Program::set_timeout_ms</code> overrides it. Host-controlled module loading uses <code>Runtime::eval</code> outside the hook watchdog.</div>
+        <div class="node"><span class="tag">Process timeout</span><b>OS host 10 s per run</b><code>os/run</code> and <code>os/run-input</code> have a separate default capped timeout, configurable on <code>OsHost</code>.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 10.2</b> The watchdog fires at interpreter safepoints. It cannot interrupt a blocked host callback, bound memory or provide an instruction budget; use process isolation and OS limits for untrusted code.</figcaption>
+  </figure>
+
+  <h2>REPL and fingerprints</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">text · REPL session commands</span>
+        <pre><code>fresco-script --repl
+; prompts and banner appear only on a TTY
+:help       :h
+:load FILE
+:eval EXPR
+:quit       :q</code></pre>
+      </div>
+      <p>Forms can span multiple lines using a balanced-parenthesis and string scanner. Definitions and loaded modules persist in one runtime. Errors print to stderr and do not exit. <code>--safe</code>, <code>--allow</code> and <code>--timeout</code> apply to the REPL and inline evaluation exactly as to files. REPL expression evaluation uses the engine reader, so character and float temporaries work inside a form, though still cannot cross the host boundary.</p>
+    </div>
+    <div>
+      <div class="codeblock">
+        <span class="label">text · deterministic provenance</span>
+        <pre><code>fresco-script --fingerprint examples/invoice.fsct
+
+schema=1
+language=fresco-script
+language_version=0.1.0
+engine=steel
+engine_version=0.8.3
+source=ks-...
+dependency std/list=ks-...</code></pre>
+      </div>
+      <p>Fingerprints are content-addressed using the shared Fresco Script AI-derived FNV-1a helper: <code>ks-</code> ids for Fresco Script sources and bundles, <code>lf-</code> ids for Fresco Script AI learned functions. <code>--fingerprint</code> resolves modules without executing definitions. The same provenance structures support plugin versions, transactional revisions and release integrity.</p>
+    </div>
+  </div>
+
+  <h2>Standalone language features</h2>
+  <div class="cards">
+    <div class="card"><span class="tag">Language</span><h4>SCHEME CORE PLUS PRACTICAL FORMS</h4><p>Closures, proper tail calls, continuations, exceptions, dynamic parameters, multiple values, pattern matching, record types, loops, threading macros, string ports and an expanded numeric and string library.</p></div>
+    <div class="card"><span class="tag">Modules</span><h4>REAL MODULE GRAPH</h4><p>Recursive imports in deterministic dependency order, embedded <code>std/*</code> modules, fingerprint caching, cycle and duplicate diagnostics and a bounded CLI filesystem resolver.</p></div>
+    <div class="card"><span class="tag">Standard library</span><h4>68 EMBEDDED MODULES</h4><p>53 portable modules including regex, CSV, statistics, JSON, dates, tests, CLI parsing, persistent data structures, parsers, graphs, prompts, models, agents and schedules; the seven-module pure <code>std/fresco</code> system library; the <code>std/ai</code> typechecker module; the host-provided <code>std/graphics</code> graphics core; and six host-backed modules for IO, time, process, terminal, HTTP and OS.</p></div>
+    <div class="card"><span class="tag">Host seam</span><h4>EXPLICIT OS HOST</h4><p><code>OsHost</code> with optional root confinement, no <code>unsafe</code>, direct argument-vector process execution, bounded files and I/O, plain TCP and HTTP, and millisecond clocks.</p></div>
+  </div>
+</section>

@@ -1,0 +1,228 @@
+<section class="chapter" id="ch-fsct-host">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part IV · Chapter 12</div>
+    <h1>Host capabilities, embedding and versioning</h1>
+    <p class="chapter-lede">The host owns every effect. A Rust application can embed Fresco Script with an empty authority, register named callbacks, add the standard OS host under explicit flags, or replace the interpreter behind the Engine trait.</p>
+  </div>
+
+  <h2>The HostDispatch seam</h2>
+  <p><code>HostDispatch</code> is the only path from Fresco Script to effects. Arguments arrive converted as portable data, never source. The host validates types and arity, authorizes the operation and owns every side effect.</p>
+  <div class="codeblock">
+    <span class="label">rust · HostDispatch contract</span>
+    <pre><code>pub trait HostDispatch {
+    fn apply(&amp;self, name: &amp;str, args: &amp;[Value])
+        -&gt; Option&lt;Result&lt;Value, String&gt;&gt;;
+}</code></pre>
+  </div>
+  <ul>
+    <li><code>Some(Ok(value))</code>: successful call returns a portable value.</li>
+    <li><code>Some(Err(message))</code>: a Fresco Script runtime error, catchable with an exception handler.</li>
+    <li><code>None</code>: unknown binding; the runtime reports <code>unknown host binding</code>.</li>
+  </ul>
+  <p>Bindings are registered by explicit name and arity from 0 to 3 at <code>Runtime::new</code>; duplicate names or other arities error. Bindings run outside the cooperative watchdog, so a blocked callback cannot be interrupted. Validate and bound arguments inside the callback.</p>
+
+  <h2>Embedding API</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <h3>Values and reader</h3>
+      <p><code>Value</code> is <code>Clone</code> and <code>Debug</code> with variants for the empty list, booleans, signed 64-bit integers, floats, arbitrary-precision integers, rationals, complex numbers, characters, strings, symbols, pairs, vectors and bytevectors. <code>read_all(source)</code> parses full Fresco Script data and returns forms or an error with <code>form N:</code>. <code>write(&amp;value)</code> renders escaped written form that reads back to the same value. Vectors and bytevectors cross as snapshots; void, hash tables, ports, streams, procedures and continuations error at the boundary.</p>
+      <h3>Runtime</h3>
+      <p><code>Runtime::new(host, bindings)</code> builds the bundled Steel backend with the registered bindings and an empty capability set unless the host provides one. Variants include <code>new_with_timeout</code>, <code>new_with_timeout_ms</code>, <code>with_engine</code>, <code>read_source</code>, <code>define</code>, <code>call</code>, <code>eval</code>, <code>eval_value</code>, timeout setters/getters and backend identity methods. The default hook deadline is 2 seconds; zero or overflow deadlines are rejected. The Steel backend reports <code>steel</code> and <code>0.8.3</code>.</p>
+    </div>
+    <div>
+      <h3>Program</h3>
+      <p><code>Program::compile(source)</code> uses embedded std modules and an empty host. <code>Program::with_resolver(source, runtime, resolver)</code> adds host modules, evaluates them, defines the entry hook slot 0 with <code>args</code> and records provenance. <code>Program::with_runtime(source, runtime)</code> uses a prepared runtime. Methods include <code>run(&amp;[String])</code>, <code>source()</code>, <code>modules()</code>, <code>provenance()</code> and timeout builders. Repeated <code>run</code> calls get a fresh entry frame while host and module definitions persist in the runtime.</p>
+      <h3>Engine trait</h3>
+      <p>A replaceable interpreter implements <code>Engine</code>: <code>define</code>, <code>call</code>, optional <code>read_source</code>, optional <code>eval</code> for top-level library definitions and macros, optional <code>eval_value</code> returning the final boundary value, <code>set_timeout</code>, <code>timeout</code>, <code>backend_name</code> and <code>backend_version</code>. VM types stay private to the implementation.</p>
+    </div>
+  </div>
+
+  <h2>Embedding examples</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock long">
+        <span class="label">rust · capability-checked host binding with zero ambient authority</span>
+        <pre><code>use fresco_script::{write, Program, Runtime, Value};
+use std::sync::Arc;
+
+struct Host;
+
+impl fresco_script::runtime::HostDispatch for Host {
+    fn apply(&amp;self, name: &amp;str, args: &amp;[Value])
+        -&gt; Option&lt;fresco_script::runtime::EvalResult&gt; {
+        match (name, args) {
+            ("host/upper", [Value::Str(s)]) =&gt;
+                Some(Ok(Value::Str(s.to_uppercase().into()))),
+            ("host/upper", _) =&gt;
+                Some(Err("host/upper expects one string".into())),
+            _ =&gt; None,
+        }
+    }
+}
+
+fn main() -&gt; Result&lt;(), String&gt; {
+    let runtime = Runtime::new(Arc::new(Host), &amp;[("host/upper", 1)])?;
+    let program = Program::with_runtime(
+        "(string-append (host/upper (car args)) \"!\")",
+        runtime,
+    )?;
+    let input = std::env::args().nth(1).unwrap_or_else(|| "hello".into());
+    let result = program.run(&amp;[input])?;
+    println!("{}", write(&amp;result));
+    Ok(())
+}</code></pre>
+      </div>
+    </div>
+    <div>
+      <div class="codeblock long">
+        <span class="label">rust · confined OS host plus custom binding</span>
+        <pre><code>use fresco_script::{
+    module::NoModules,
+    os_host::{Capabilities, OsHost},
+    runtime::{EvalResult, HostDispatch},
+    write, Program, Runtime, Value,
+};
+use std::sync::Arc;
+
+struct CompositeHost { os: OsHost }
+
+impl HostDispatch for CompositeHost {
+    fn apply(&amp;self, name: &amp;str, args: &amp;[Value])
+        -&gt; Option&lt;EvalResult&gt; {
+        match (name, args) {
+            ("host/tag", [Value::Str(text)]) =&gt; Some(Ok(Value::Str(
+                format!("[{}]", text.as_str()).into()))),
+            ("host/tag", _) =&gt; Some(Err("host/tag expects one string".into())),
+            _ =&gt; self.os.apply(name, args),
+        }
+    }
+}
+
+fn main() -&gt; Result&lt;(), String&gt; {
+    let root = std::env::args().nth(1).unwrap_or_else(|| ".".into());
+    let caps = Capabilities::parse_list("fs-read,terminal")?;
+    let os = OsHost::confined(root, caps)?;
+    let mut bindings = OsHost::bindings().to_vec();
+    bindings.push(("host/tag", 1));
+    let runtime = Runtime::new(Arc::new(CompositeHost { os }), &amp;bindings)?;
+    let program = Program::with_resolver(
+        r#"
+(import "std/os")
+(string-append "entries="
+  (number-&gt;string (length (list-dir ".")))
+  " tag=" (host/tag "ok"))
+"#,
+        runtime,
+        &amp;NoModules,
+    )?;
+    println!("{}", write(&amp;program.run(&amp;[])?));
+    Ok(())
+}</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <h2>OsHost capabilities and bounds</h2>
+  <p><code>OsHost</code> is an optional std-only host implementation with explicit <code>Capabilities</code> flags: <code>fs-read</code>, <code>fs-write</code>, <code>process</code>, <code>env</code>, <code>net</code>, <code>time</code>, <code>random</code> and <code>terminal</code>. Use <code>OsHost::new(caps)</code> for an unconfined host, or <code>OsHost::confined(root, caps)</code> to canonicalize the root and reject traversal or symlink escapes. Wrap and delegate to add custom bindings.</p>
+  <div class="grid2 gap-s">
+    <div>
+      <table class="compact">
+        <thead><tr><th>Binding group</th><th>Examples</th></tr></thead>
+        <tbody>
+          <tr><td>Terminal and stdio</td><td><code>os/print</code>, <code>os/println</code>, <code>os/eprint</code>, <code>os/eprintln</code>, <code>os/flush</code>, <code>os/read-line</code>, <code>os/read-all</code>, <code>os/read-char</code>, <code>os/terminal-size</code>, <code>os/terminal-raw</code>, <code>os/terminal-is-tty</code>.</td></tr>
+          <tr><td>Filesystem</td><td><code>os/read-file</code>, <code>os/read-bytes</code>, <code>os/write-file</code>, <code>os/write-bytes</code>, <code>os/append-file</code>, <code>os/file-exists?</code>, <code>os/file-size</code>, <code>os/path-kind</code>, <code>os/stat</code>, <code>os/list-dir</code>, <code>os/walk-dir</code>, <code>os/mkdir</code>, <code>os/remove-file</code>, <code>os/remove-dir</code>, <code>os/rename</code>, <code>os/chmod</code>, <code>os/read-lines</code>, <code>os/write-lines</code>.</td></tr>
+          <tr><td>Environment and process</td><td><code>os/env-get</code>, <code>os/env-set</code>, <code>os/env-remove</code>, <code>os/env-names</code>, <code>os/current-dir</code>, <code>os/change-dir</code>, <code>os/run</code>, <code>os/run-input</code>.</td></tr>
+          <tr><td>Time and random</td><td><code>os/now</code>, <code>os/now-ms</code>, <code>os/monotonic-ms</code>, <code>os/sleep-ms</code>, <code>os/random-int</code>, <code>os/random-bytes</code>, <code>os/random-seed</code>.</td></tr>
+          <tr><td>Network</td><td><code>os/tcp-listen</code>, <code>os/tcp-accept</code>, <code>os/tcp-connect</code>, <code>os/tcp-read</code>, <code>os/tcp-write</code>, <code>os/tcp-set-timeout</code>, <code>os/tcp-close</code>, <code>os/http-get</code>, <code>os/http-request</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <table class="compact">
+        <thead><tr><th>Constant</th><th>Bound</th></tr></thead>
+        <tbody>
+          <tr><td><code>MAX_FILE_BYTES</code></td><td>4 MiB</td></tr>
+          <tr><td><code>MAX_IO_BYTES</code></td><td>1 MiB</td></tr>
+          <tr><td><code>MAX_DIR_ENTRIES</code></td><td>10,000</td></tr>
+          <tr><td><code>MAX_PROCESS_OUTPUT</code></td><td>1 MiB</td></tr>
+          <tr><td><code>PROCESS_TIMEOUT</code></td><td>10 s default; configurable with <code>with_process_timeout</code></td></tr>
+          <tr><td><code>MAX_SLEEP_MS</code></td><td>60,000 ms</td></tr>
+          <tr><td><code>MAX_HANDLES</code></td><td>64</td></tr>
+          <tr><td><code>MAX_RANDOM_BYTES</code></td><td>1,024 bytes</td></tr>
+        </tbody>
+      </table>
+      <p>Every capability-gated call checks its flag and returns a <code>... capability 'x' not granted</code> error when missing. <code>os/walk-dir</code> returns sorted relative paths without following symlink directories; <code>os/run</code> returns <code>(exit-code stdout stderr)</code>; TCP listen returns <code>(handle actual-port)</code>; HTTP is plain bounded <code>http://</code> with <code>Connection: close</code>. The host is implemented without <code>unsafe</code>.</p>
+    </div>
+  </div>
+
+  <h2>Host bindings in Fresco</h2>
+  <p>The standalone CLI registers the standard OS host. Inside Fresco the same runtime also receives the capability-checked Core Script API bindings (<code>fresco/api</code>, <code>fresco/core</code>), the graphics core bindings (<code>graphics/*</code>), desktop bindings and plugin/configuration bindings. Each family is checked before dispatch: catalog introspection and pure graphics construction need no authority; a snapshot write needs <code>graphics-write</code>; a core read needs <code>core-read</code> plus its domain flag; a core write needs <code>core-write</code> plus the domain write flag. See <code>docs/GRAPHICS.md</code> and <code>docs/CORE_SCRIPT_API.md</code> in the Fresco repository for complete tables.</p>
+
+  <h2>Versioning, fingerprints and revisions</h2>
+  <p><code>fresco_script::version</code> exports SemVer parsing and comparison, compatibility and change classification, content fingerprints, provenance and transactional revision history. The same module is consumed by plugins and by Fresco for update selection.</p>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">rust · version and provenance concepts</span>
+        <pre><code>Version::parse("0.1.0")?;
+version.compatible_with(&amp;other);
+version.change_from(&amp;previous);
+  // ChangeKind: None, Build, Prerelease,
+  //             Patch, Minor, Major
+
+PACKAGE_VERSION  // "0.1.0"
+STDLIB_VERSION   // "0.1.0"
+LANGUAGE_NAME
+PROVENANCE_SCHEMA_VERSION
+STEEL_BACKEND_NAME
+STEEL_BACKEND_VERSION
+
+Fingerprint::of(source).ks_id()  // "ks-..."</code></pre>
+      </div>
+    </div>
+    <div>
+      <p><code>Fingerprint</code> uses the shared Fresco Script AI FNV-1a 64 helper from <code>fresco_script::ai::learned_function_id</code>, with <code>ks-</code> ids for Fresco Script sources and bundles and <code>lf-</code> ids for Fresco Script AI learned functions. Canonical source is <code>read_all</code> followed by <code>write</code> joined by newlines. Dependency fingerprints sort dependency ids before hashing.</p>
+      <p><code>Provenance</code> records schema version, language and version, engine name and version, entry source fingerprint and dependency map, with deterministic render, parse and fingerprint helpers for host persistence. <code>RevisionHistory</code> is pure transactional state: proposals bind to the active source fingerprint, versions must strictly advance, approval is separate from apply, stale-parent proposals cannot apply, rollback restores the previous applied revision, and an append-only sequenced event log records every transition. Hosts own storage, review UI and signing policy; plugins consume this for reviewed self-rewrites.</p>
+    </div>
+  </div>
+
+  <h2>Release process and artifacts for 0.1.0</h2>
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 12.1 · Fresco Script release flow</div>
+      <div class="flow">
+        <div class="node"><span class="tag">1 · Prepare</span><b>Update version metadata</b><code>VERSION</code>, <code>Cargo.toml</code>, <code>PACKAGE_VERSION</code>, <code>STDLIB_VERSION</code>, <code>CHANGELOG.md</code> and docs.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">2 · Verify</span><b>Format, lint and tests</b><code>cargo fmt --check</code>, <code>cargo check --locked --all-targets</code>, clippy with <code>-D warnings</code>, <code>cargo test --locked</code>, CLI and workspace exercise.</div>
+        <div class="arrow">→</div>
+        <div class="node accent"><span class="tag">3 · Tag</span><b>v0.1.0 snapshot</b>Commit the release snapshot and create tag <code>vX.Y.Z</code>, then push the tag.</div>
+        <div class="arrow">→</div>
+        <div class="node graphite"><span class="tag">4 · Publish</span><b>GitHub Release workflow</b>Builds platform binaries, creates source tarball and <code>.sha256</code> checksums, publishes release notes and artifacts.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 12.1</b> Each tagged release publishes raw binaries named <code>fresco-script-&lt;version&gt;-&lt;target&gt;</code> with matching <code>.sha256</code> files for Linux, macOS and Windows targets, plus <code>fresco-script-&lt;version&gt;-source.tar.gz</code> and its checksum.</figcaption>
+  </figure>
+
+  <div class="grid2 gap-s">
+    <div>
+      <p>The compatibility <code>fresco-script</code> binary remains available from a source build, and the installer installs <code>fresco-script</code>. Fresco Script is a language and programming tool, so updates are manual: fetch the release binary or source, or run <code>cargo install --path . --locked --bin fresco-script</code>. There is no background self-update. When embedded in Fresco, the Fresco release bundles its matching Fresco Script runtime, though the independent repositories keep their own versions and changelogs.</p>
+      <p>Verify downloads with the checksum files before installing, for example <code>sha256sum -c fresco-script-0.1.0-x86_64-unknown-linux-gnu.sha256</code>. Repository contribution notes live in <code>CONTRIBUTING.md</code> and <code>SECURITY.md</code>.</p>
+    </div>
+    <div>
+      <table class="compact">
+        <thead><tr><th>Artifact for 0.1.0</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>fresco-script-0.1.0-&lt;target&gt;</code></td><td>Standalone binary with matching <code>.sha256</code>.</td></tr>
+          <tr><td><code>fresco-script-0.1.0-source.tar.gz</code></td><td>Source archive with <code>.sha256</code>.</td></tr>
+          <tr><td><code>fresco-script</code> crate</td><td>Version 0.1.0, built with <code>steel-core 0.8.3</code> and pinned <code>fresco-script-ai</code>.</td></tr>
+          <tr><td>Documentation</td><td><code>README.md</code>, <code>docs/REFERENCE.md</code>, <code>docs/ARCHITECTURE.md</code>, <code>docs/COOKBOOK.md</code>, <code>docs/VERSIONING.md</code>, <code>SECURITY.md</code>, <code>CHANGELOG.md</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="callout">
+    <span class="kicker">Security posture</span>
+    <p>Embedded defaults are zero authority, no VM IO primitives and no ambient module resolution. The CLI defaults to an OS host with user privileges; <code>--safe</code> and <code>--allow</code> narrow it. Module paths are confined to the entry directory by the standalone resolver, bounds apply to files, I/O, processes, sleeps, handles and random bytes, and hook deadlines are cooperative. For untrusted code, add process isolation and operating system resource limits.</p>
+  </div>
+</section>

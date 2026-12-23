@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fresco Script and Fresco · Open Source Manual · Release 0.1.0</title>
+<meta name="author" content="FMZBL Studio">
+<meta name="description" content="Open source manual for Fresco Script and Fresco 0.1.0: typed AI workflows, Fresco Script runtime, standard library, agent teams, plugins, computer control, configuration, embedding and releases.">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+
+<header class="cover">
+  <div class="cover-top">
+    <div class="cover-brand"><img src="assets/logos/mark.svg" alt=""><span>FMZBL Studio / Open Source</span></div>
+    <div class="cover-edition"><strong>Release 0.1.0</strong><br>December 2026</div>
+  </div>
+  <div class="cover-grid" aria-hidden="true"></div>
+  <div class="cover-main">
+    <div class="cover-eyebrow">Open Source Manual · Edition 0.1.0</div>
+    <h1>Fresco Script <span class="amp">&amp;</span> Fresco</h1>
+    <p class="cover-sub">A practical guide to Fresco Script, a general-purpose programming language for automation, applications and AI workflows, and Fresco, the workspace that runs agent teams and embeds it. Written for people who want to build with it and then understand exactly what runs.</p>
+    <div class="cover-marks">
+      <div class="product"><img src="assets/logos/fresco-script.svg" alt=""><div><span>Fresco Script</span><small>FRESCO SCRIPT LANGUAGE</small></div></div>
+      <div class="product"><img src="assets/logos/fresco.svg" alt=""><div><span>Fresco</span><small>AGENT TEAMS &amp; PLUGINS</small></div></div>
+    </div>
+  </div>
+  <div class="cover-bottom">
+    <p>Terminal, desktop and command line. Local checks without credentials. Capability-checked host boundaries. One release line, documented from the public repositories.</p>
+  </div>
+</header>
+
+<section class="reader-guide">
+  <div class="kicker">FMZBL Studio · Open source documentation</div>
+  <h1>How to read this manual</h1>
+  <p class="lead">Fresco Script is a general-purpose language for automation, applications and AI workflows. You can run it on its own from a terminal, embed it in other software, or use it inside Fresco to configure the workspace, extend the interface, draw custom graphics and coordinate agents. Fresco is the agent workspace that embeds it.</p>
+  <p>This manual starts with plain-language explanations and working examples. Deeper technical material follows in the same chapters: the Fresco Script runtime, typed AI workflows, graphics and system libraries, the Fresco interface, plugins, configuration, embedding and release details for version 0.1.0. Read it front to back or follow the path that matches your work.</p>
+  <div class="callout neutral"><span class="kicker">For the curious: technical overview</span><p>Fresco Script is a Scheme-based language that combines embedded <code>std/*</code> modules, the <code>fresco-script</code> CLI and REPL, an OS host, a graphics core, typed <code>.fsct</code> AI workflows with type, category and cost checking, configuration and plugins, and Rust embedding. Programs and typed AI workflows use <code>.fsct</code> source; typed regions can also be embedded with <code>(ai-types ...)</code>.</p></div>
+  <div class="paths">
+    <div class="path-card">
+      <span class="path-num">01 / FOUNDATIONS</span>
+      <h2>See the whole system</h2>
+      <p>Learn how the typed AI workflow layer, the agent workspace and the embeddable Fresco Script runtime fit together, and which repository owns each piece.</p>
+      <p class="path-ref">Chapter 1 · Releases 0.1.0 · Repository map</p>
+    </div>
+    <div class="path-card">
+      <span class="path-num">02 / FRESCO SCRIPT AI</span>
+      <h2>Write and check workflows</h2>
+      <p>Compose prompts, route answers, gate work on exact numeric decisions, check types, categories and cost offline, and host the evaluator from Rust.</p>
+      <p class="path-ref">Chapters 2 to 3 · AI language · Checks · Embedding</p>
+    </div>
+    <div class="path-card">
+      <span class="path-num">03 / FRESCO</span>
+      <h2>Run agents and extensions</h2>
+      <p>Install the terminal or visual app, direct agent teams, edit and replay Fresco Script AI runs, write plugins and define configuration scripts.</p>
+      <p class="path-ref">Chapters 4 to 9 · Agents · Plugins · Computer · Updates</p>
+    </div>
+    <div class="path-card">
+      <span class="path-num">04 / FRESCO SCRIPT</span>
+      <h2>Automate and embed Fresco Script</h2>
+      <p>Run portable <code>.fsct</code> programs with <code>fresco-script</code>, use the Fresco Script language and standard library, add typed <code>.fsct</code> and <code>ai-types</code> regions, cross the capability host deliberately and embed the engine in Rust.</p>
+      <p class="path-ref">Chapters 10 to 12 · CLI · Language · Host · Versioning</p>
+    </div>
+  </div>
+  <div class="conventions">
+    <h2>Conventions in this book</h2>
+    <ul>
+      <li><strong>Version.</strong> All examples and release facts refer to the 0.1.0 public release line, published on 2026-12-20 under tag <code>v0.1.0</code> unless a chapter says otherwise.</li>
+      <li><strong>Commands.</strong> Blocks marked <code>sh</code> run in a shell. Blocks marked <code>scheme</code>, <code>ai</code>, <code>text</code> or <code>toml</code> show source or output. A model provider is needed only where a step calls a model; offline checks are identified in the text.</li>
+      <li><strong>Two forms inside Fresco Script.</strong> Fresco Script uses <code>.fsct</code> for all sources: programs, modules, plugins, configuration and typed AI workflows. Typed AI workflows can be standalone or embedded as <code>(ai-types ...)</code> regions inside other <code>.fsct</code> files. The standalone CLI is <code>fresco-script</code>; the compatibility binary <code>fresco-script</code> remains available.</li>
+      <li><strong>Trust boundary.</strong> Agents, plugins, startup scripts and tools act with the authority you grant. Read source and review permissions before running code you did not write.</li>
+      <li><strong>Sources.</strong> This manual is a synthesis of the public repositories and the fmzbl.com documentation pages at the same release. Repository <code>VERSION</code>, <code>CHANGELOG.md</code>, <code>docs/</code> and command output remain authoritative for an installed build.</li>
+    </ul>
+  </div>
+  <div class="kv" style="margin-top:5mm;">
+    <div><b>Release line</b><span>0.1.0 · tag v0.1.0 · 2026-12-20</span></div>
+    <div><b>Scope</b><span>Fresco Script · Fresco · Plugins</span></div>
+    <div><b>Edition</b><span>A4 PDF with embedded fonts and bookmarks</span></div>
+  </div>
+</section>
+
+<nav class="toc" id="contents">
+  <div class="kicker">Contents · Release 0.1.0</div>
+  <h1>Contents</h1>
+  <ul class="toc-list">
+    <li class="toc-part">Part I · Foundations</li>
+    <li class="toc-chapter"><a href="#ch-overview"><span class="num">01</span>Fresco Script, Fresco and plugins<span class="desc">Architecture, repositories and what the 0.1.0 release contains</span></a></li>
+    <li class="toc-part">Part II · Fresco Script AI workflow engine</li>
+    <li class="toc-chapter"><a href="#ch-ai-language"><span class="num">02</span>The Fresco Script AI workflow language<span class="desc">Prompts, arrows, squares, exact gates, macros, memory, types and the numeric plane</span></a></li>
+    <li class="toc-chapter"><a href="#ch-ai-running"><span class="num">03</span>Checking, hosting and embedding the AI engine<span class="desc">Type, category and cost checks, typed regions, ModelHost host contracts, limits and release scope</span></a></li>
+    <li class="toc-part">Part III · Fresco</li>
+    <li class="toc-chapter"><a href="#ch-fresco-start"><span class="num">04</span>Fresco: interfaces, install and first task<span class="desc">Terminal, visual app, CLI, feature flags, architecture and workspace</span></a></li>
+    <li class="toc-chapter"><a href="#ch-agents"><span class="num">05</span>Agents, Scheduler and the Portfolio<span class="desc">AgentCore turns, narration, routing, playbooks, detached processes and commands</span></a></li>
+    <li class="toc-chapter"><a href="#ch-ai-fresco"><span class="num">06</span>Fresco Script AI inside Fresco<span class="desc">Editor, canvas, run configuration, replay, durability and agent evaluation</span></a></li>
+    <li class="toc-chapter"><a href="#ch-plugins"><span class="num">07</span>Plugins and programmable configuration<span class="desc">Manifests, capabilities, directory projects, self-rewrites, fresco.fsct and config.fsct</span></a></li>
+    <li class="toc-chapter"><a href="#ch-computer"><span class="num">08</span>Computer control and integrations<span class="desc">Consent, audit, desktop operations, browser, Telegram, knowledge and narration</span></a></li>
+    <li class="toc-chapter"><a href="#ch-fresco-config"><span class="num">09</span>Configuration, storage and updates<span class="desc">Settings precedence, run configuration, update verification, rollback and channels</span></a></li>
+    <li class="toc-part">Part IV · Fresco Script</li>
+    <li class="toc-chapter"><a href="#ch-fsct-cli"><span class="num">10</span>Fresco Script and the fresco-script CLI<span class="desc">Standalone runtime, language and AI files, CLI options, capabilities, REPL, fingerprints and timeouts</span></a></li>
+    <li class="toc-chapter"><a href="#ch-fsct-language"><span class="num">11</span>Language, modules and standard library<span class="desc">Full Fresco Script forms, values, ports, macros, imports, embedded std modules, ai-types and cookbook</span></a></li>
+    <li class="toc-chapter"><a href="#ch-fsct-host"><span class="num">12</span>Host capabilities, embedding and versioning<span class="desc">HostDispatch, OsHost, Rust API, AI ModelHost embedding, fingerprints, revisions and release process</span></a></li>
+    <li class="toc-part">Part V · Reference and releases</li>
+    <li class="toc-chapter"><a href="#ch-reference"><span class="num">13</span>Command and configuration reference<span class="desc">Consolidated command tables, settings, plugin capabilities and glossary</span></a></li>
+    <li class="toc-chapter"><a href="#ch-releases"><span class="num">14</span>Versioning, releases and contributing<span class="desc">SemVer policy, 0.1.0 artifacts, testing tools, docs sources and contributing notes</span></a></li>
+  </ul>
+  <p class="toc-note">Use PDF bookmarks for chapter and section navigation. Repository links open public GitHub pages. Fonts are embedded for offline reading and printing.</p>
+</nav>

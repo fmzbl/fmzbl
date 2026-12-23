@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Fresco Script — double-ended paintbrush and fountain pen</title>
+  <defs>
+    <linearGradient id="brass">
+      <stop stop-color="#c57b32"/><stop offset=".35" stop-color="#fff0b7"/><stop offset=".7" stop-color="#f6bf60"/><stop offset="1" stop-color="#b66b2a"/>
+    </linearGradient>
+    <linearGradient id="lacquer">
+      <stop stop-color="#432489"/><stop offset=".32" stop-color="#aa83ff"/><stop offset="1" stop-color="#542baa"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(45 64 64)" stroke-linejoin="round" stroke-width="2">
+    <path fill="url(#lacquer)" stroke="#402174" d="M53 36H75L74 100H54Z"/>
+    <path fill="#824ce4" stroke="#472578" d="M53 26C37 4 64 0 64-15C67-3 93 7 75 26Z"/>
+    <path fill="#c5a4ff" d="M56 23Q45 12 64-4Q54 11 56 23"/>
+    <path fill="#48217d" d="M62 25Q73 18 71 4Q79 16 70 25"/>
+    <path fill="url(#brass)" stroke="#884619" d="M51 24H77L75 44H53ZM51 94H77V102H51ZM54 102H74L81 114Q70 125 64 142Q58 125 47 114Z"/>
+    <path stroke="#85451b" d="M52 30H76M53 39H75"/>
+    <path stroke="#342039" stroke-width="3" d="M64 115V140"/>
+    <circle fill="#342039" cx="64" cy="115" r="4.5"/>
+  </g>
+</svg>

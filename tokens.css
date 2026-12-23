@@ -1,0 +1,24 @@
+:root {
+  --color-ink: #101111;
+  --color-graphite: #212225;
+  --color-paper: #f8f9f8;
+  --color-coral: #ef7c7c;
+  --color-action: #a73333;
+  --studio-mark-motion: none;
+  --spiral: var(--color-graphite);
+  --motion-hover: 280ms;
+  --motion-press: 185ms;
+  --motion-reveal: 240ms;
+  --font-display: Arial, sans-serif;
+  --font-body: InterTight, Arial, sans-serif;
+  --font-code: PlexMono, monospace;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-96: 96px;
+}

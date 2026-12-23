@@ -1,0 +1,508 @@
+<section class="chapter" id="ch-fsct-language">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part IV · Chapter 11</div>
+    <h1>Language, modules and standard library</h1>
+    <p class="chapter-lede">Fresco Script is a Scheme-based language with a shared value model for host boundaries. It supports records, pattern matching, multiple values, structured loops, continuations, macros, libraries, mutable vectors and bytevectors, a pure standard library and host-backed modules that cross capability checks.</p>
+  </div>
+
+  <h2>The value model</h2>
+  <p>Values that cross the host boundary are snapshots of Fresco Script data. Vectors and bytevectors are snapshotted both ways; ports, procedures, continuations, hash tables, streams and other VM objects remain inside the runtime.</p>
+  <table>
+    <thead><tr><th>Value</th><th>Syntax / notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>Nil</code></td><td><code>()</code>, the empty list.</td></tr>
+      <tr><td><code>Bool</code></td><td><code>#t</code> and <code>#f</code>; only <code>#f</code> is false.</td></tr>
+      <tr><td><code>Int(i64)</code></td><td>Signed 64-bit fixnum.</td></tr>
+      <tr><td><code>Float(f64)</code></td><td>Inexact real number.</td></tr>
+      <tr><td><code>BigInt</code>, <code>Rational</code>, <code>BigRational</code></td><td>Exact arbitrary-precision integers and rationals in canonical reduced form.</td></tr>
+      <tr><td><code>Complex</code></td><td>Complex number with real and imaginary parts as real Fresco Script values.</td></tr>
+      <tr><td><code>Char(char)</code></td><td>Unicode scalar character.</td></tr>
+      <tr><td><code>Str</code></td><td>UTF-8 string. Strings are immutable in the current Steel backend.</td></tr>
+      <tr><td><code>Sym</code></td><td>Symbol, written bare or with <code>'</code>.</td></tr>
+      <tr><td><code>Pair</code></td><td>Proper or improper list cell. Pairs are immutable in the current Steel backend.</td></tr>
+      <tr><td><code>Vec</code></td><td>Vector snapshot at the boundary.</td></tr>
+      <tr><td><code>ByteVector</code></td><td>Bytevector snapshot (<code>#u8(...)</code>).</td></tr>
+    </tbody>
+  </table>
+  <p>Pure persistent maps and sets live in <code>std/map</code> and <code>std/set</code>; byte helpers live in <code>std/bytes</code>. The reader and writer round-trip every value variant, including characters, floats, exact rationals, complex numbers and bytevectors.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <h3>Reader and printer</h3>
+      <p><code>read_all</code> parses full Fresco Script datums without evaluating them; errors include <code>form N:</code>. Quote sugar becomes <code>(quote x)</code>, quasiquote becomes <code>(quasiquote ...)</code> with unquote markers, <code>#(...)</code> is a vector and <code>#u8(...)</code> is a bytevector. <code>write</code> renders escaped written Fresco Script data that reads back to an equal value.</p>
+    </div>
+    <div>
+      <h3>Program shape</h3>
+      <p>A program is one or more top-level forms. Top-level imports and includes are resolved and removed from the entry forms; the last remaining entry expression is the result. The entry hook takes one parameter, <code>args</code>, a proper list of strings from the CLI. Top-level <code>define-syntax</code> macros are hoisted before compiling the entry hook.</p>
+    </div>
+  </div>
+
+  <h2>Language forms</h2>
+  <table>
+    <thead><tr><th>Group</th><th>Forms and procedures</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Definitions and bindings</strong></td><td><code>define</code>, <code>define-syntax</code> with <code>syntax-rules</code> and <code>syntax-case</code>, <code>with-syntax</code>, <code>quasisyntax</code>, local <code>let-syntax</code> and <code>letrec-syntax</code>, <code>lambda</code>, <code>let</code>, <code>let*</code>, <code>letrec</code>, <code>letrec*</code>, named <code>let</code>, <code>set!</code>, <code>case-lambda</code>. Internal definitions work, and <code>syntax-case</code> triggers kernel-backed macro expansion.</td></tr>
+      <tr><td><strong>Control</strong></td><td><code>begin</code>, <code>if</code>, <code>cond</code> (<code>else</code>, <code>=&gt;</code>), <code>case</code> (including <code>=&gt;</code> clauses), <code>and</code>, <code>or</code>, <code>when</code>, <code>unless</code>, <code>do</code>, <code>while</code>, <code>for</code>, <code>repeat</code>, <code>call/cc</code>, <code>case-lambda</code>.</td></tr>
+      <tr><td><strong>Multiple values</strong></td><td><code>values</code>, <code>call-with-values</code>, <code>let-values</code>, <code>let*-values</code>, <code>receive</code>, <code>define-values</code>. Consume values through these forms rather than comparing the tagged object as data.</td></tr>
+      <tr><td><strong>Dynamic state and cleanup</strong></td><td><code>dynamic-wind</code>, <code>make-parameter</code>, <code>parameterize</code>. Winders run on normal return and raised errors; escapes through captured continuations do not re-run them.</td></tr>
+      <tr><td><strong>Errors</strong></td><td><code>error</code>, <code>raise</code>, <code>call-with-exception-handler</code>, <code>with-exception-handler</code>, <code>guard</code>, <code>try</code> with <code>(catch err ...)</code> and/or <code>(finally ...)</code>, <code>error-object?</code>, <code>error-object-message</code>, <code>raise-error</code>.</td></tr>
+      <tr><td><strong>Pattern matching</strong></td><td><code>match</code> and <code>match-lambda</code>: variables, <code>_</code> wildcard, <code>#t</code>/<code>#f</code>, proper and dotted list patterns such as <code>(a b . rest)</code>, and literal datums written <code>(lit datum)</code>.</td></tr>
+      <tr><td><strong>Records</strong></td><td><code>define-record-type</code> in R7RS style with constructor, predicate and optional mutable field modifiers. Records cross the boundary as plain <code>Value::Vec</code> snapshots.</td></tr>
+      <tr><td><strong>Quotes and ports</strong></td><td><code>quote</code>, quasiquote with unquote and unquote-splicing, in-memory string ports (<code>call-with-output-string</code>, <code>call-with-input-string</code>, <code>read-string-from-port</code>, <code>write-string</code>, and related helpers). No VM filesystem or stdio ports; host stdio goes through <code>os/*</code>.</td></tr>
+      <tr><td><strong>Pipelines and combinators</strong></td><td><code>-&gt;</code>, <code>-&gt;&gt;</code>, <code>pipe</code>, <code>partial</code>, <code>flip</code>, <code>compose</code>, <code>identity</code>, <code>const</code>, <code>complement</code>, <code>branch</code>, <code>gather</code>, <code>consensus</code>, <code>route</code>, <code>juxt</code>, <code>memoize</code>, <code>once</code>, <code>curry</code>, <code>pipeline</code>. Evaluation is deterministic and sequential.</td></tr>
+      <tr><td><strong>Libraries and collections</strong></td><td><code>define-library</code>, <code>cond-expand</code>, <code>import</code>/<code>export</code>, records, promises, streams, transducers, hash tables, sets, mutable vectors and bytevectors, in-memory ports, multiple values and dynamic parameters.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="codeblock">
+    <span class="label">scheme · bindings, records, patterns, multiple values and errors</span>
+    <pre><code>(import "std/list")
+
+(define-record-type point
+  (make-point x y)
+  point?
+  (x point-x set-point-x!)
+  (y point-y))
+
+(let ((p (make-point 1 2)))
+  (set-point-x! p 9)
+  (match (list (point-x p) (point-y p))
+    ((a (lit 4)) (list 'exact a))
+    ((a b) (list a b))))
+
+(define-values (q r) (floor/ 17 5))
+(call-with-values (lambda () (values 3 4)) +)
+
+(try
+  (error "expected failure")
+  (catch err (error-object-message err))
+  (finally (display "cleanup")))</code></pre>
+  </div>
+
+  <h2>Imports and module files</h2>
+  <p>Modules use the shared <code>fresco_script::ai::ModuleName</code> validation: namespaced slash-separated segments of ASCII letters, digits, <code>-</code> and <code>_</code>, with no leading, trailing or empty segments. Embedded <code>std/*</code> modules are always resolved first and never fall through to a host resolver.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">scheme · import syntax</span>
+        <pre><code>(import "lib/util")          ; string module name
+(import (std list))          ; namespace + name = std/list
+(import "lib/a" "lib/b")     ; multiple specs in one import
+(include "lib/util.fsct")    ; alias; ./ prefix and suffix normalized</code></pre>
+      </div>
+      <p>Module files may contain only top-level <code>define</code>, <code>define-syntax</code>, <code>import</code> and <code>include</code> forms. Executable top-level forms in a module are rejected. Each definition or macro exports its name; duplicate names within one module error.</p>
+    </div>
+    <div>
+      <p>Imports resolve recursively in deterministic topological dependency order, are validated and cached by content fingerprint, then evaluated into the shared runtime before the entry hook compiles. Failures include cycles with path diagnostics, missing or invalid modules, duplicate exports, oversized source over 256 KiB and more than 64 distinct modules.</p>
+      <p>The standalone CLI uses <code>FsResolver</code>: module <code>lib/util</code> maps to <code>&lt;entry-dir&gt;/lib/util.fsct</code>. Paths are canonicalized and confined under the entry directory; symlink escapes, non-regular files and non-UTF-8 sources are rejected. Embedders and plugin hosts supply their own <code>ModuleResolver</code> over bundles or installed collections.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="diagram">
+      <div class="diagram-label">Figure 11.1 · Module graph and provenance</div>
+      <div class="flow">
+        <div class="node"><span class="tag">Entry</span><b><code>main.fsct</code></b><code>(import "lib/util")</code> plus <code>(import "std/json")</code>. Executable forms keep source order.</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="tag">Validate</span><b>ModuleGraph</b>Parse definitions only, detect cycles and duplicates, resolve recursively and sort dependencies.</div>
+        <div class="arrow">→</div>
+        <div class="node accent"><span class="tag">Evaluate</span><b>Runtime::eval</b>Definitions and macros enter the shared sandbox once in dependency order, before the hook compiles.</div>
+        <div class="arrow">→</div>
+        <div class="node graphite"><span class="tag">Record</span><b>Provenance</b>Content fingerprints <code>ks-...</code> for entry and every dependency; engine name and version.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 11.1</b> Modules are validated, cached and fingerprinted before execution. The same graph logic serves CLI files, plugin bundles and embedded hosts through a resolver trait.</figcaption>
+  </figure>
+
+  <h2>Embedded standard library</h2>
+  <p>The embedded library has 68 module entries. The portable <code>std</code> aggregate imports 53 portable modules together with the pure <code>std/fresco</code> system library. Host-backed modules are imported explicitly because they call capability-checked <code>os/*</code>, <code>graphics/*</code>, <code>fresco/*</code> or the pure <code>ai/typecheck</code> binding; they require a host that registers the binding. In a zero-authority runtime, importing a host-backed module reports the missing binding rather than granting authority.</p>
+
+  <table class="compact">
+    <thead><tr><th>Module</th><th>What it provides</th></tr></thead>
+    <tbody>
+      <tr><td><code>std/list</code></td><td>Higher-order helpers, stable merge <code>sort</code>, filter and remove, partition, group-by, frequencies, chunks, sliding-window, zip/unzip, enumerate, take/drop/span/break, find/index, unique, delete helpers, list-set/update, sum/product/count, flat-map, interleave, range-step.</td></tr>
+      <tr><td><code>std/vector</code></td><td>Immutable conversions, map/filter/fold/any/every/find/index/count/sort/reverse/range/take/drop/slice/set/update/zip/chunks/flat-map/append.</td></tr>
+      <tr><td><code>std/string</code></td><td>split/lines/words, map/for-each, repeat, blank?/empty?, pad/center, reverse, take/drop, index/last-index/count, capitalize, chunk, char-list conversions, prefix/suffix checks.</td></tr>
+      <tr><td><code>std/char</code></td><td>Letter, case, ASCII, control, printable, hex and digit predicates plus conversions.</td></tr>
+      <tr><td><code>std/math</code></td><td>clamp/sign, factorial, choose, permutations, pow-mod, isqrt, prime? and primes-up-to, fibonacci, gcd/lcm pairs, divisible?, integer-mean, median, triangular, sum-squares.</td></tr>
+      <tr><td><code>std/predicate</code></td><td>negate, both, either, all-of/any-of/none-of, truthy?, empty?, atom?, proper-list?, list-of?, string-of?, alist?, integer-range predicates, same?, member-of?.</td></tr>
+      <tr><td><code>std/fold</code></td><td>foldl/foldr, reduce and reduce-right, fold-map, scan-left/scan-right, unfold and unfold-right, for-each-indexed, sum-by, maximum-by/minimum-by, iterate-until.</td></tr>
+      <tr><td><code>std/sort</code></td><td>sort-by/sort-on, sorted?, insert-sorted, merge, stable-sort, vector sort, top/bottom, sort-pairs.</td></tr>
+      <tr><td><code>std/zip</code></td><td>zip-longest, unzip/unzip3, interleave-all, transpose, zip-indexed.</td></tr>
+      <tr><td><code>std/group</code></td><td>group-by-key, group-adjacent, partition-by, chunk-by-size, frequencies-by, index-by, partition-n.</td></tr>
+      <tr><td><code>std/alist</code></td><td>Association list helpers: alist-ref/put/remove/keys/values/map/filter/merge/invert/update/from-lists/to-plist/group/size.</td></tr>
+      <tr><td><code>std/map</code></td><td>Pure persistent <code>equal?</code>-keyed maps over alists: empty, put, get, remove, map, filter, merge, fold, update, list conversion.</td></tr>
+      <tr><td><code>std/set</code></td><td>Pure persistent sets: add, remove, union, intersection, difference, symmetric-difference, subset?, map, filter, fold, list conversion.</td></tr>
+      <tr><td><code>std/flow</code></td><td>Deterministic pipelines and composition: identity, const, complement, compose, branch, gather, consensus, route, juxt, memoize, once, curry, pipeline.</td></tr>
+      <tr><td><code>std/ai</code></td><td>Host-backed AI typechecking wrappers over <code>ai/typecheck</code>: <code>ai-typecheck</code>, <code>ai-typecheck-ok?</code>, <code>ai-typecheck-diagnostics</code>, plus the <code>ai-types</code> macro. No OS capability is required.</td></tr>
+      <tr><td><code>std/json</code></td><td>Pure JSON encoder/decoder and pretty printer, immutable object helpers, path get/has?/required. Null is <code>'null</code>, objects are association lists, arrays are lists and numbers are integers only.</td></tr>
+      <tr><td><code>std/format</code></td><td><code>format</code> (<code>~a ~s ~d ~x ~o ~b ~% ~~</code>), format-to-port, format-join, padding, format-table.</td></tr>
+      <tr><td><code>std/template</code></td><td>Mustache-style <code>{{key}}</code> rendering, HTML escaping, template placeholders.</td></tr>
+      <tr><td><code>std/date</code></td><td>Pure integer UTC date arithmetic: leap years, days in month, civil/epoch conversion, ISO strings, format-date, parse-iso-date, add-days, days-between.</td></tr>
+      <tr><td><code>std/test</code></td><td>Pure <code>define-test</code> with optional groups, assertions (true, false, equal, not-equal, error), <code>define-test-skipped</code>, run-tests, run-report, test-passed?, test-exit-code, test-count, test-group-results, clear-tests!.</td></tr>
+      <tr><td><code>std/cli</code></td><td><code>cli-parse</code> with flag/value/multi specs and aliases, options and positionals accessors, subcommand dispatch, usage and help builders.</td></tr>
+      <tr><td><code>std/path</code></td><td>Lexical join, basename, dirname, extension, stem, components, normalize, split, hidden?, glob-match? and path-match?.</td></tr>
+      <tr><td><code>std/ansi</code></td><td>ANSI SGR and CSI builders, cursor/movement/clear helpers, ansi-strip.</td></tr>
+      <tr><td><code>std/color</code></td><td>Named palette, RGB lists, hex conversion, mix, foreground/background colorize, color-strip.</td></tr>
+      <tr><td><code>std/bytes</code></td><td>Byte-list helpers, UTF-8 string/bytes conversion, hex and Base64 encode/decode.</td></tr>
+      <tr><td><code>std/async</code></td><td>Deterministic synchronous promises (resolved/rejected, then/catch/finally/all/run) and callback/event helpers. No threads or timers.</td></tr>
+      <tr><td><code>std/regex</code></td><td>Pure Pike/Thompson NFA engine: compile, match/match?/full-match/match-at, find/find-all, replace/replace-all, split; groups, classes, anchors, escapes, quantifiers, alternation and <code>(?i)</code> without exponential backtracking.</td></tr>
+      <tr><td><code>std/csv</code></td><td>RFC4180-style parse/format with quoting, doubled quotes, embedded newlines, CRLF/LF/CR input, header records and row helpers.</td></tr>
+      <tr><td><code>std/statistics</code></td><td>Portable integer statistics: sum/count/min/max/range, mean and weighted mean, median, percentile, mode, variance, sample variance, stddev, moving average, covariance and summary.</td></tr>
+      <tr><td><code>std/option</code>, <code>std/result</code>, <code>std/lazy</code>, <code>std/schema</code>, <code>std/event</code>, <code>std/state-machine</code>, <code>std/retry</code></td><td>Core abstractions: optional/result values, lazy streams, declarative schema validation and coercion, pub/sub event buses, guarded finite state machines, backoff/circuit breakers.</td></tr>
+      <tr><td><code>std/heap</code>, <code>std/deque</code>, <code>std/tree</code>, <code>std/graph</code>, <code>std/parser</code>, <code>std/sexp</code>, <code>std/diff</code></td><td>Persistent priority queues, deques, AVL trees and tries, weighted graphs with shortest paths and spanning forests, parser combinators, S-expression I/O and line diffs.</td></tr>
+      <tr><td><code>std/prompt</code>, <code>std/model</code>, <code>std/similarity</code>, <code>std/agent</code>, <code>std/memory</code>, <code>std/eval</code></td><td>AI and agent helpers: messages, tools, templates and truncation; model routing, response normalization and cost accounting; similarity and ranking; ReAct traces, dependency plans and tool selection; immutable memory search; weighted rubrics.</td></tr>
+      <tr><td><code>std/log</code>, <code>std/hash</code>, <code>std/id</code>, <code>std/schedule</code>, <code>std/jsonl</code></td><td>Structured logging and rotation, non-cryptographic checksums, deterministic IDs, UTC cron schedule matching and newline-delimited JSON.</td></tr>
+      <tr><td><code>std/fresco/text</code>, <code>std/fresco/policy</code>, <code>std/fresco/routing</code>, <code>std/fresco/validate</code>, <code>std/fresco/prompt</code>, <code>std/fresco/orchestrate</code>, <code>std/fresco/core</code></td><td>The pure Fresco system library for policy parsing, routing, validation, prompt composition and orchestration, plus wrappers over the capability-checked Core Script API (<code>fresco/api</code>, <code>fresco/core</code>) in a Fresco host.</td></tr>
+      <tr><td><code>std/graphics</code></td><td>Builder and query layer over the Fresco graphics core: arbitrary paths, shapes, paints, linear and radial gradients, strokes, filters, clips, masks, typography, inline images, groups, scenes, bounds, hit testing, queries, SVG/HTML/PNG/PPM rendering and capability-gated snapshots. Requires a host with the <code>graphics/*</code> bindings.</td></tr>
+      <tr><td><code>std/os</code></td><td>Friendly wrappers over capability-checked <code>os/*</code> bindings: file and byte IO, stat, list/walk, mkdir, rename, chmod, lines, env, cwd, run/run-input, clocks, sleep, random, TCP, HTTP, terminal tty, path helpers.</td></tr>
+      <tr><td><code>std/io</code></td><td>print/display/println/eprintln, flush, read-line/read-all/read-char/read-key, terminal size/raw/tty, with-terminal-raw, ANSI helpers.</td></tr>
+      <tr><td><code>std/time</code></td><td>time-now, now-ms, monotonic-ms, sleep-ms, ISO now strings, epoch from date, format-now, time-since.</td></tr>
+      <tr><td><code>std/process</code></td><td>process-run, run-input, checked, lines, shell, shell-line, pipeline and result accessors for exit code, stdout, stderr and success.</td></tr>
+      <tr><td><code>std/terminal</code></td><td>Terminal IO wrappers plus pure ui-box, ui-banner, ui-progress-bar, ui-table, ui-center and an immutable canvas for ASCII drawing.</td></tr>
+      <tr><td><code>std/http</code></td><td>URL encode/decode and parse, query and header helpers, request parsing, response builders, path-pattern router with <code>:params</code> and <code>*</code>, loopback server helpers and plain HTTP client.</td></tr>
+    </tbody>
+  </table>
+  <p class="table-note">Pure modules work with an empty host and never touch ambient resources. Host-backed modules require matching <code>os/*</code> bindings from the host. The bare prelude also loads list, vector, string and deterministic flow helpers for short scripts that use no imports.</p>
+
+  <h2>Fresco Script AI typechecking from Fresco Script</h2>
+  <p>The included Fresco Script AI typechecker is available directly as <code>(ai/typecheck value)</code> in the standalone CLI or <code>OsHost</code>, and through the host-backed <code>std/ai</code> wrappers and <code>ai-types</code> macro. It parses and resolves Fresco Script AI source (string or form list) without executing it, returning solved signatures, declared names, diagnostics and the model-call cost floor. A <code>.fsct</code> file can declare typed Fresco Script AI regions directly; <code>fresco-script --typecheck FILE.fsct</code> compiles the Fresco Script source and checks every region without running the script. If compilation fails and the file parses as a standalone typed AI workflow, the AI workflow checker runs instead.</p>
+  <div class="codeblock">
+    <span class="label">scheme · typecheck a Fresco Script AI program</span>
+    <pre><code>(import "std/ai")
+
+(ai-typecheck-ok? "(~ below (value limit) |([less] value limit)|)")
+(ai-typecheck "(_ f A B) (~ f () (.))")
+
+(ai-types
+  (_ classify Incident Severity)
+  (~ classify (x) "review"))</code></pre>
+  </div>
+
+  <div class="codeblock">
+    <span class="label">sh · check Fresco Script and standalone AI workflows</span>
+    <pre><code>fresco-script --typecheck workflow.fsct
+fresco-script --typecheck typed-script.fsct
+fresco-script --safe --eval '(ai/typecheck "(~ below (value limit) |([less] value limit)|)")'</code></pre>
+  </div>
+
+  <h2>Graphics from Fresco Script</h2>
+  <p>Fresco Script can draw custom scenes with the Fresco graphics core. A graph, diagram, instrument panel, game HUD or arbitrary illustration is built from paths, shapes, gradients, strokes, text, inline images, clips, masks and groups. The same scene value can be rendered to SVG, HTML, PNG or PPM bytes, queried for bounds and hits, or displayed interactively with the <code>graphics</code> plugin UI widget.</p>
+  <div class="codeblock">
+    <span class="label">scheme · custom paths, gradient fill, text and hit testing</span>
+    <pre><code>(import (std graphics))
+
+(define scene
+  (g/scene 320 200
+    (list
+      (g/shape-node (g/rect 20 20 280 140 16)
+                    'id "panel"
+                    'fill (g/linear (list 20 20) (list 300 160)
+                                    (list (g/stop 0 "#38bdf8")
+                                          (g/stop 1 "#a855f7")))
+                    'stroke (g/stroke "#ffffff" 2))
+      (g/path-node
+        (g/path (list (g/move-to 40 130)
+                      (g/quad-to 120 80 200 130)
+                      (g/cubic-to 230 155 270 100 290 120)
+                      (g/close)))
+        'fill "#22c55e"
+        'opacity 0.8)
+      (g/text "Custom scene" 160 80
+              'fill "#ffffff"
+              'typography (g/opts 'size 22 'weight 700 'align "center")))
+    'background "#0f172a"))
+
+(define svg (g/svg scene))        ; standalone SVG string
+(define png (g/png scene))        ; PNG bytevector
+(g/bounds scene)                  ; scene bounds map
+(g/hit-test scene 100 80)         ; topmost node at a point</code></pre>
+  </div>
+  <p>In a plugin, return <code>(list "graphics" 320 200 "pick" scene)</code> from a UI hook. Clicks, drags and key presses arrive with the event name; when the pointer lands on a node, its id, group or layer is appended. The live egui view supports transforms, paths, shapes, fills, strokes, text, inline images, groups, clipping and hit testing; gradients, filters, masks and blend modes are approximate on the paint thread while SVG, HTML, PNG and PPM support the full model. Pure construction, queries and rendering need no authority; <code>(g/snapshot scene directory ...)</code> requires the <code>graphics-write</code> capability.</p>
+
+  <h2>Core Fresco access from Fresco Script</h2>
+  <p>The Core Script API exposes the core of Fresco through one typed, capability-checked catalog. Scripts can introspect the available operations and then call them: settings, projects, Agents, workers, rules, histories, sessions, memory, runs, processes, plugins, storage and workspace status. Reads report state; writes use the same Rust APIs, locks and transactions as the rest of Fresco.</p>
+  <div class="codeblock">
+    <span class="label">scheme · inspect the catalog and call core operations</span>
+    <pre><code>(import (std fresco core))
+
+(fresco-core-info)                         ; system/version/context
+(fresco-core-operations)                   ; all operation schemas
+(fresco-core-permitted? "project/list")   ; capability check
+(fresco-core-project-state "")            ; read the active project
+(fresco-core-project-rules "" 20)          ; bounded rules read
+(fresco-core-config-list "FRESCO_MODEL" 10)  ; bounded settings search
+
+; Writes require core-write plus the domain write capability,
+; for example project-write or memory-write.
+(fresco-core-project-add_rule "" "ship-tested" ""
+                           "Ship tested changes.")
+(fresco-core-project-remember "" "Warden" "checked"
+                             "build" "all green")</code></pre>
+  </div>
+  <p>The low-level bindings are <code>(fresco/api topic)</code> for introspection and <code>(fresco/core operation args-list)</code> for execution. Every operation declares its argument schema, read/write class and required capabilities; the host validates arguments, checks grants, dispatches through a replaceable <code>CoreBackend</code> and records denials and mutations. Existing safe defaults did not gain authority: <code>fresco script</code> starts read-only, and core read/write capabilities are granted explicitly with <code>--cap core-read,project,core-write,project-write</code> or the matching call in a host. Operations that require a modal decision, plugin approval or the app confirmation surface stay behind <code>fresco/app</code> so review cannot be bypassed.</p>
+
+  <h2>Cookbook: command-line tools</h2>
+  <p><code>std/cli</code> parses arguments purely from the <code>args</code> list. Spec entries are <code>(token kind key alias...)</code> with kind <code>'flag</code>, <code>'value</code> or <code>'multi</code>. It supports <code>--name=value</code>, repeated multi options and the <code>--</code> terminator; unknown options and missing values raise catchable errors.</p>
+  <div class="codeblock long">
+    <span class="label">scheme · CLI tool with subcommands and options</span>
+    <pre><code>(import "std/cli")
+(import "std/list")
+(import "std/string")
+
+(define option-specs
+  '((--help flag help)
+    (-h flag help)
+    (--upper flag upper)
+    (--sep value sep)
+    (--repeat value repeat)))
+
+(define (usage-text)
+  (cli-usage
+   "fresco-script example.fsct"
+   "Small example command-line utility."
+   '(("sum N..." "Sum integer arguments")
+     ("echo TEXT..." "Join and optionally transform text")
+     ("--upper" "Uppercase echo output")
+     ("--sep STRING" "Separator for echo (default space)")
+     ("--repeat N" "Repeat echo output N times")
+     ("--help, -h" "Show this help"))))
+
+(let* ((parsed (cli-parse args option-specs))
+       (positionals (cli-positionals parsed)))
+  (cond ((or (cli-flag? parsed "help") (null? positionals)) (usage-text))
+        (else
+         (let ((command (car positionals))
+               (rest (cdr positionals)))
+           (cond ((string=? command "sum")
+                  (number->string (fold-left + 0 (map string->number rest))))
+                 ((string=? command "echo")
+                  (let* ((separator (cli-option parsed "sep" " "))
+                         (text (string-join rest separator))
+                         (upper (if (cli-flag? parsed "upper")
+                                    (string-upcase text) text)))
+                    upper))
+                 (else (string-append "unknown command: " command)))))))</code></pre>
+  </div>
+
+  <div class="grid2 gap-s">
+    <div>
+      <h3>JSON data processing</h3>
+      <div class="codeblock">
+        <span class="label">scheme · read, traverse and update JSON</span>
+        <pre><code>(import "std/os")
+(import "std/json")
+
+(let* ((doc (json-parse (read-file (car args))))
+       (value (json-get doc
+                        '("items" 0 "name")
+                        "&lt;missing&gt;")))
+  (json-pretty (json-object-set doc "selected" value)))</code></pre>
+      </div>
+      <p><code>json-pretty</code> indents output; <code>json-object-set</code> and <code>json-object-remove</code> return immutable updates; <code>json-get-required</code> errors on a missing path. Integer-only numbers avoid silent rounding.</p>
+    </div>
+    <div>
+      <h3>Persistent maps and sets</h3>
+      <div class="codeblock">
+        <span class="label">scheme · immutable data structures over alists</span>
+        <pre><code>(import "std/map")
+(import "std/set")
+
+(define m (map-put-many (map-empty)
+                        '(("a" . 1) ("b" . 2))))
+(map-get (map-put m "c" 3) "c")                  ; =&gt; 3
+(set-size (set-union (list-&gt;set '(1 2))
+                     (list-&gt;set '(2 3))))         ; =&gt; 3
+
+(map-empty)       ; empty persistent equal?-keyed map
+(map-put m "k" 9)
+(set-add (list-&gt;set '(1 2)) 3)</code></pre>
+      </div>
+      <p>Maps and sets are pure Fresco Script data, work in sandboxed runtimes with no host, and use <code>equal?</code> keys with immutable updates. <code>std/alist</code> covers raw association-list operations.</p>
+    </div>
+  </div>
+
+  <div class="grid2 gap-s">
+    <div>
+      <h3>Unicode, bytes and binary files</h3>
+      <div class="codeblock">
+        <span class="label">scheme · UTF-8 and Base64 helpers</span>
+        <pre><code>(import "std/os")
+(import "std/bytes")
+
+(write-bytes "data.bin" (string-&gt;bytes "héllo"))
+(bytes-&gt;string (read-bytes "data.bin"))   ; =&gt; "héllo"
+(bytes-&gt;base64 (string-&gt;bytes "hello"))   ; =&gt; "aGVsbG8="
+(hex-&gt;bytes "6869")                       ; =&gt; (104 105)</code></pre>
+      </div>
+      <p>Byte lists contain integers 0 to 255. <code>read-bytes</code> and <code>write-bytes</code> are capability-checked and bounded like text file access, and keep binary data exact.</p>
+    </div>
+    <div>
+      <h3>Dates, time and formatting</h3>
+      <div class="codeblock">
+        <span class="label">scheme · pure UTC date arithmetic plus host clock</span>
+        <pre><code>(import "std/date")
+(import "std/time")
+(import "std/os")
+
+(iso-date-string (date-&gt;epoch 2024 2 29))
+; =&gt; "2024-02-29T00:00:00Z"
+(format-date (os/now) "%Y-%m-%d %H:%M:%S %A")
+(time-iso-now)</code></pre>
+      </div>
+      <p><code>std/date</code> is pure integer UTC arithmetic. <code>std/time</code> adds capability-gated clocks and sleep over <code>os/*</code> bindings.</p>
+    </div>
+  </div>
+
+  <h2>Cookbook: tests</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock long">
+        <span class="label">scheme · test suite using std/test</span>
+        <pre><code>(import "std/test")
+(import "std/list")
+(import "std/string")
+
+(define (word-lengths text)
+  (map string-length (split-whitespace text)))
+
+(define-test "list helpers"
+  (assert-equal '(1 1 2 3) (sort '(3 1 2 1) &lt;))
+  (assert-equal '((2 4) (1 3 5))
+                (partition even? '(1 2 3 4 5)))
+  (assert (every even? '(2 4 6))))
+
+(define-test "string helpers"
+  (assert-equal "olleh" (string-reverse "hello"))
+  (assert-equal '(5 5) (word-lengths "hello world"))
+  (assert-false (string-empty? "fresco")))
+
+(define-test "errors and macros"
+  (assert-error (error "expected failure"))
+  (assert-equal '(a b 2 tail)
+                (match '(a b . tail)
+                  ((x y . rest) (list x y 2 rest))
+                  (_ #f))))
+
+(run-report)</code></pre>
+      </div>
+    </div>
+    <div>
+      <p>The test registry is pure Fresco Script data, so suites run in sandboxed embedded runtimes too. Assertions include <code>assert</code>, <code>assert-true</code>, <code>assert-false</code>, <code>assert-equal</code>/<code>assert-eq</code>, <code>assert-not-equal</code> and <code>assert-error</code>. <code>run-tests</code> returns a summary association list, <code>run-report</code> returns a formatted string without printing, and <code>test-passed?</code>/<code>test-exit-code</code> support CLI wrappers.</p>
+      <p><code>fresco-script examples/test_suite.fsct</code> runs the sample and prints the report. To make a self-contained command-line test runner, call <code>run-report</code> and return a string, or use <code>std/process</code> to exercise fixtures.</p>
+    </div>
+  </div>
+
+  <h2>Cookbook: HTTP server and router</h2>
+  <div class="codeblock long">
+    <span class="label">scheme · plain HTTP server with path parameters</span>
+    <pre><code>(import "std/http")
+(import "std/json")
+
+(define routes
+  (http-router
+   (list
+    (http-route "GET" "/health"
+                (lambda (req)
+                  (http-response-json 200
+                    (json-object (cons "ok" #t)))))
+    (http-route "GET" "/hello/:name"
+                (lambda (req)
+                  (http-response-text
+                   200 (string-append
+                        "hello "
+                        (cdr (assq 'name
+                                    (cdr (assq 'params req)))))))))))
+
+(define server (http-listen "127.0.0.1"
+                            (string->number (car args))))
+(println (string-append "listening on "
+                        (number->string (car (cdr server)))))
+(http-serve "127.0.0.1" (car (cdr server)) routes)</code></pre>
+  </div>
+  <p>Requests are association lists keyed by symbols with <code>method</code>, <code>path</code>, <code>query</code>, <code>headers</code>, <code>body</code> and route <code>params</code>. Route patterns use <code>:name</code> parameters and <code>*</code> wildcards. Use <code>http-accept-one</code> for deterministic loopback tests inside one process; <code>examples/http_server.fsct --self-test</code> demonstrates it. The client helpers <code>http-request</code> and <code>http-get-response</code> support plain <code>http://</code> URLs and return <code>((status . N) (headers . ...) (body . "..."))</code>. TLS belongs to a custom host binding in this release line.</p>
+
+  <div class="grid2 gap-s">
+    <div>
+      <h3>Terminal UI and colors</h3>
+      <div class="codeblock">
+        <span class="label">scheme · widgets and immutable canvas</span>
+        <pre><code>(import "std/terminal")
+
+(print (ui-box "FRESCO" '("status: ready") 24))
+(print (ui-table '("name" "value")
+                 '(("items" "42"))))
+(print (ui-progress-bar 7 10 12))</code></pre>
+      </div>
+      <p><code>std/terminal</code> provides box, banner, table and progress builders plus an immutable ASCII canvas (<code>canvas-new</code>, <code>canvas-line</code>, <code>canvas-rect</code>, <code>canvas-text</code>, <code>canvas-&gt;string</code>). <code>std/ansi</code> builds and strips escape sequences, and <code>std/color</code> resolves names, hex and RGB lists. <code>with-terminal-raw</code> restores raw mode even on error.</p>
+    </div>
+    <div>
+      <h3>Processes and capability hygiene</h3>
+      <div class="codeblock">
+        <span class="label">scheme · process helpers</span>
+        <pre><code>(import "std/process")
+
+(process-checked "echo" '("hello")) ; =&gt; "hello\n"
+(process-run-input "cat" '() "stdin data")
+(process-pipeline '(("printf" "a\\nb\\n")
+                    ("wc" "-l")))</code></pre>
+      </div>
+      <p>Commands run directly without shell interpolation. <code>process-shell</code> only runs <code>sh -c</code> when explicitly requested. <code>os/run</code> and <code>os/run-input</code> enforce process timeouts and bounded output capture. In an embedded host, register only the bindings and capabilities needed for the task.</p>
+    </div>
+  </div>
+
+  <h2>A module and entry script</h2>
+  <p>Shared definitions live in module files with only definitions, macros and imports. The resolver appends <code>.fsct</code> to a module name relative to the entry directory, so <code>(import "lib/util")</code> loads <code>lib/util.fsct</code>. Module exports are available before the entry hook runs, and the entry script keeps its own top-level order.</p>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock">
+        <span class="label">lib/util.fsct · definitions only</span>
+        <pre><code>(define (slug text)
+  (string-join
+   (filter (lambda (part) (not (string-empty? part)))
+           (split-many (string-downcase text) " "))
+   "-"))
+
+(define (title-case text)
+  (string-join
+   (map capitalize (split-whitespace text))
+   " "))</code></pre>
+      </div>
+    </div>
+    <div>
+      <div class="codeblock">
+        <span class="label">main.fsct · entry hook receives args</span>
+        <pre><code>(import "lib/util")
+(import "std/string")
+
+(define subject (if (null? args) "fresco script" (car args)))
+
+(string-append
+ (title-case subject)
+ " ["
+ (slug subject)
+ "]\n")</code></pre>
+      </div>
+    </div>
+  </div>
+  <div class="codeblock">
+    <span class="label">sh · check and run the module example</span>
+    <pre><code>fresco-script --check main.fsct
+fresco-script main.fsct "Fresco Script AI Workflow Manual"
+# Fresco Script AI Workflow Manual [ai-workflow-manual]
+fresco-script --fingerprint main.fsct</code></pre>
+  </div>
+  <div class="callout neutral">
+    <span class="kicker">Portability checklist</span>
+    <p>Keep boundary results as booleans, numbers, characters, strings, symbols, lists, vectors or bytevectors. Prefer <code>std/map</code>, <code>std/set</code> and <code>std/bytes</code> for persistent data and portable byte operations. Import host-backed <code>std/*</code> modules only when the host registers their <code>os/*</code> bindings, and test both the standalone CLI and your embedding host.</p>
+  </div>
+
+  <h2>Known limits</h2>
+  <div class="cards">
+    <div class="card"><span class="tag">Numbers</span><h4>NUMERIC TOWER</h4><p>Fixnums, bignums, rationals, floats and complex numbers cross the boundary. <code>std/json</code> numbers are integers only.</p></div>
+    <div class="card"><span class="tag">Portability</span><h4>STEEL BACKEND LIMITS</h4><p>Strings and pairs are immutable in the current backend, vectors and bytevectors are mutable, and one documented macro hygiene edge case remains. Ambient OS, environment, dynamic-eval and thread authority is removed.</p></div>
+    <div class="card"><span class="tag">Network</span><h4>PLAIN HTTP ONLY</h4><p><code>std/http</code> is plain <code>http://</code> over one request per connection with no TLS. <code>std/async</code> is deterministic and synchronous with no threads or timers.</p></div>
+    <div class="card"><span class="tag">Resources</span><h4>COOPERATIVE WATCHDOG</h4><p>Deadlines are checked at interpreter safepoints; a blocked host callback cannot be interrupted until it returns. There is no memory quota or instruction budget.</p></div>
+  </div>
+</section>

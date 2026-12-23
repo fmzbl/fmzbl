@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1080" viewBox="0 0 1080 1080"><title>FMZBL STUDIO · mosaic</title><rect width="1080" height="1080" fill="#f8f9f8"/><g transform="translate(82.08 54.864000000000004) scale(0.70875)">
+  <title id="title">Mosaic - two interlocking rings</title>
+  <g fill="none" stroke="#101111" stroke-width="13">
+    <path d="M48.07 98.63A35 35 0 1 1 72.69 82.03"/>
+    <path d="M79.93 29.37A35 35 0 1 1 55.31 45.97"/>
+  </g>
+</g><text x="195.48000000000002" y="106.92" font-family="Liberation Sans,Arial,sans-serif" font-weight="700" text-anchor="start" font-size="34.56" letter-spacing="-2.2464000000000004" fill="#101111">FMZBL STUDIO</text><g transform="translate(511.48799999999994 203.03999999999996) scale(2.5200000000000005)">
+  <circle cx="86" cy="123" r="77" fill="#ef7c7c"/>
+  <circle cx="154" cy="93" r="77" fill="#212225"/>
+  <clipPath id="cutmosaic511x203"><circle cx="86" cy="123" r="77"/></clipPath><g clip-path="url(#cutmosaic511x203)"><circle cx="154" cy="93" r="77" fill="#f8f9f8"/></g>
+  <circle cx="104" cy="88" r="75" fill="none" stroke="#212225" stroke-width="4"/>
+  <circle cx="154" cy="93" r="16" fill="#ef7c7c"/>
+</g><text x="82.08" y="881.28" font-family="Liberation Sans,Arial,sans-serif" font-weight="700" text-anchor="start" font-size="150.12" letter-spacing="-9.757800000000001" fill="#101111">Mosaic</text><text x="82.08" y="972.0" font-family="Liberation Sans,Arial,sans-serif" font-weight="400" text-anchor="start" font-size="46.44" letter-spacing="-1.11456" fill="#101111">Write AI workflows as programs.</text></svg>

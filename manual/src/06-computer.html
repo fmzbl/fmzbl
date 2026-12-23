@@ -1,0 +1,157 @@
+<section class="chapter" id="ch-computer">
+  <div class="chapter-head">
+    <div class="chapter-kicker">Part III · Chapter 08</div>
+    <h1>Computer control and integrations</h1>
+    <p class="chapter-lede">Fresco can observe and control a desktop, read the open web, connect to Telegram and consult a bundled knowledge base. Every one of these surfaces is optional, bounded and off until configured.</p>
+  </div>
+
+  <p class="lead">Computer control is a capability-checked engine inside Fresco. Nothing reads or controls the real desktop until an operator explicitly grants consent. Every action, whether allowed, denied or failed, passes through one engine and is audited.</p>
+
+  <figure>
+    <div class="diagram dark">
+      <div class="diagram-label">Figure 8.1 · Computer control architecture</div>
+      <div class="flow">
+        <div class="node accent"><span class="tag">Adapters</span><b>fresco computer CLI</b>Typed JSON and direct commands.</div>
+        <div class="node accent"><span class="tag">Adapters</span><b>Fresco Script / plugins</b><code>fresco/computer</code> and <code>desktop/*</code> under declared capabilities.</div>
+        <div class="node accent"><span class="tag">Adapters</span><b>Agent tool</b><code>computer</code> tool in Scheduler or chat.</div>
+      </div>
+      <div class="arrow">↓</div>
+      <div class="node soft"><span class="tag">Engine</span><b>fresco_computer::Computer</b>Validation · capability policy · consent resolution · audit and redaction · dry-run · waits · observation funnel.</div>
+      <div class="arrow">↓</div>
+      <div class="flow">
+        <div class="node"><span class="tag">Backend trait</span><b>Linux X11</b>xdotool, wmctrl, xwininfo, xprop, xrandr, ImageMagick, optional tesseract, clipboard fallback.</div>
+        <div class="node"><span class="tag">Backend trait</span><b>Linux Wayland</b>Best effort: grim, swaymsg, wtype, ydotool, wl-clipboard, wlr-randr.</div>
+        <div class="node"><span class="tag">Backend trait</span><b>Mock / Record / Replay</b>Deterministic in-memory desktop for tests, dry runs and demos.</div>
+        <div class="node"><span class="tag">Backend trait</span><b>Unsupported</b>Clear platform errors where no native adapter exists.</div>
+      </div>
+    </div>
+    <figcaption><b>Figure 8.1</b> The CLI, scripts, plugins and agent tool are thin adapters over one engine. The engine validates and audits before any backend is called.</figcaption>
+  </figure>
+
+  <h2>Capabilities and consent</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <table class="compact">
+        <thead><tr><th>Capability</th><th>Grants</th></tr></thead>
+        <tbody>
+          <tr><td><code>read</code></td><td>Displays, windows, window tree, pointer position, screenshots and OCR.</td></tr>
+          <tr><td><code>input</code></td><td>Pointer, keyboard, window focus, move, resize, minimize, maximize, restore and close.</td></tr>
+          <tr><td><code>launch</code></td><td>Launching an app, binary, path, URL or <code>.desktop</code> entry.</td></tr>
+          <tr><td><code>process</code></td><td>Listing processes and sending TERM or KILL.</td></tr>
+          <tr><td><code>clipboard</code></td><td>Reading and writing the clipboard.</td></tr>
+          <tr><td><code>draw</code></td><td>Drawing scenes, annotations and diagrams to a live overlay or snapshot export.</td></tr>
+        </tbody>
+      </table>
+      <p class="table-note"><code>wait</code>, <code>status</code>, <code>overlay.status</code>, <code>screen.watch.stop</code> and <code>operation.list</code> need no capability.</p>
+    </div>
+    <div>
+      <div class="diagram">
+        <div class="diagram-label">Figure 8.2 · Consent resolution, highest first</div>
+        <div class="stack">
+          <div class="node"><span class="tag">1 · Environment</span><b><code>FRESCO_ALLOW_COMPUTER</code></b>Empty, 0, false, off, no or none denies all. 1, true, on, yes, all or full grants all six. A list like <code>read,input,draw</code> grants exactly those; unknown tokens fail closed.</div>
+          <div class="arrow">↓</div>
+          <div class="node"><span class="tag">2 · Persistent config</span><b><code>FRESCO_ALLOW_COMPUTER</code> setting</b>Same value forms, set with <code>fresco config set FRESCO_ALLOW_COMPUTER read,input</code> or Settings.</div>
+          <div class="arrow">↓</div>
+          <div class="node"><span class="tag">3 · Granular flags</span><b><code>FRESCO_ALLOW_COMPUTER_READ</code>, <code>_INPUT</code>, <code>_LAUNCH</code>, <code>_PROCESS</code>, <code>_CLIPBOARD</code>, <code>_DRAW</code></b>Truthy values OR into the grant set.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Safety properties enforced by the engine</h2>
+  <div class="cards">
+    <div class="card"><span class="tag">Default deny</span><h4>NO CONSENT, NO EFFECT</h4><p>Every effectful action fails with <code>permission_denied</code> and writes a deny audit entry. Nothing touches the desktop until granted.</p></div>
+    <div class="card"><span class="tag">Audit and redaction</span><h4>EVERY ACTION IS RECORDED</h4><p>Entries record time, operation, capability, decision, backend and detail. Clipboard payloads and typed text become <code>[redacted, N chars]</code>; screenshots as redacted pixels with path. Launch env values and arguments are never logged.</p></div>
+    <div class="card"><span class="tag">Validation before effects</span><h4>BOUNDED INPUTS</h4><p>Text up to 256 KiB, paths 4096 bytes, coordinates within ±1,000,000, dimensions 1 to 32,768, click count 1 to 100, wait up to 30 s. Invalid input makes no backend call.</p></div>
+    <div class="card"><span class="tag">Process guard and no shell</span><h4>ARGUMENT VECTORS ONLY</h4><p><code>process.kill</code> refuses pid 0, pid 1 and Fresco itself, requires the process capability and accepts TERM or KILL. System tools receive argument vectors, never a shell.</p></div>
+    <div class="card"><span class="tag">Dry-run</span><h4>VALIDATE WITHOUT TOUCHING</h4><p><code>--dry-run</code> or <code>FRESCO_COMPUTER_DRY_RUN=1</code> runs validation against an isolated mock, marks results <code>dry_run: true</code> and still records audit.</p></div>
+    <div class="card"><span class="tag">Double gate in scripts</span><h4>SCRIPT PLUS MACHINE CONSENT</h4><p>A Fresco Script or plugin call needs the script capability <code>computer</code> (or a plugin's declared capability) and machine consent allowing the operation category. Denying either fails.</p></div>
+  </div>
+
+  <h2>Environment controls</h2>
+  <table class="compact">
+    <thead><tr><th>Variable</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>FRESCO_COMPUTER_BACKEND</code></td><td><code>auto</code> (default), <code>mock</code>, <code>mock-empty</code>, <code>replay</code>, <code>linux-x11</code> or <code>linux-wayland</code>.</td></tr>
+      <tr><td><code>FRESCO_COMPUTER_OVERLAY</code></td><td><code>auto</code>, <code>mock</code>, <code>snapshot</code>/<code>none</code>, <code>x11</code>/<code>desktop</code>.</td></tr>
+      <tr><td><code>FRESCO_COMPUTER_TRACE</code></td><td>Trace JSON file used with <code>FRESCO_COMPUTER_BACKEND=replay</code>.</td></tr>
+      <tr><td><code>FRESCO_COMPUTER_DRY_RUN</code></td><td>Same effect as <code>--dry-run</code>.</td></tr>
+      <tr><td><code>FRESCO_COMPUTER_AUDIT_LOG</code></td><td>Append-only JSON-lines audit file.</td></tr>
+      <tr><td><code>FRESCO_COMPUTER_TOOL_PATH</code></td><td>Extra directory searched before <code>PATH</code> for backend tools.</td></tr>
+      <tr><td><code>DISPLAY</code>, <code>WAYLAND_DISPLAY</code></td><td>Selects the X11 or Wayland session.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Platform backends and limits</h2>
+  <table>
+    <thead><tr><th>Platform</th><th>Tools and behavior</th><th>Limits</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Linux X11</strong> (<code>linux-x11</code>)</td><td><code>xdotool</code> for pointer, keyboard, active window and geometry; <code>wmctrl</code> for windows; <code>xwininfo</code> and <code>xprop</code> for structure; <code>xrandr</code> for displays; ImageMagick <code>import</code> for screenshots; optional <code>tesseract</code> for OCR; <code>xclip</code>/<code>xsel</code> or built-in X11 clipboard; <code>xdg-open</code> for URLs and non-executable paths; <code>/proc</code> for processes.</td><td>Window operations depend on EWMH support; missing tools produce clear <code>unsupported</code> errors naming what to install. Regions outside the root window are rejected. Unicode typing is best effort.</td></tr>
+      <tr><td><strong>Linux Wayland</strong> (<code>linux-wayland</code>)</td><td><code>grim</code> screenshots, <code>swaymsg</code> for Sway output and window tree, <code>wtype</code> typing and keys, <code>ydotool</code> pointer, <code>wl-clipboard</code>, <code>wlr-randr</code>.</td><td>Best effort and compositor dependent. <code>ydotool</code> requires its daemon.</td></tr>
+      <tr><td><strong>macOS and Windows</strong></td><td>Clear unsupported responses in the default open build; custom backends can implement the trait.</td><td>No native desktop adapter is built in this release line.</td></tr>
+      <tr><td><strong>Mock, recording, replay</strong></td><td><code>MockBackend</code> is a deterministic in-memory desktop; recording captures a trace and replay reproduces it for tests and demos.</td><td>No real desktop effect. Useful in CI and documentation demos.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Command line examples</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <div class="codeblock long">
+        <span class="label">sh · consent and desktop inspection</span>
+        <pre><code>export FRESCO_ALLOW_COMPUTER=read,input,clipboard,launch
+
+fresco computer displays
+fresco computer windows --json
+fresco computer active
+fresco computer screenshot /tmp/shot.png --ocr
+fresco computer focus 0x00400001
+fresco computer move 0x00400001 100 80
+fresco computer resize 0x00400001 900 600
+fresco computer launch xterm --arg -e --arg htop
+fresco computer processes firefox
+fresco computer mouse move 400 300
+fresco computer mouse click --button left --count 2
+fresco computer key type "hello from Fresco"
+fresco computer key chord ctrl+shift+t
+fresco computer clipboard get</code></pre>
+      </div>
+    </div>
+    <div>
+      <div class="codeblock">
+        <span class="label">sh · safe demos and dry runs</span>
+        <pre><code>fresco computer --backend mock windows
+fresco computer --backend mock --json \
+  screenshot /tmp/mock.png --ocr
+fresco computer --dry-run --backend auto \
+  pointer.move 10 20</code></pre>
+      </div>
+      <p><code>--json</code> prints the structured envelope or a structured error with exit code 1. <code>--backend mock</code> picks the in-memory desktop. <code>--dry-run</code> checks consent and validation while routing through the mock. The CLI never self-grants.</p>
+      <p>Beyond direct operations, the crate includes <code>screen.look</code> and bounded synchronous or explicitly started <code>screen.watch</code> observation with OCR normalization, content fingerprints and changed-line deltas; validated drawing scenes rendered to SVG, HTML or PNG snapshots; and optional click-through X11 live overlays.</p>
+    </div>
+  </div>
+
+  <h2>Browser, Telegram, knowledge and narration</h2>
+  <div class="grid2 gap-s">
+    <div>
+      <h3>Browser tools</h3>
+      <p>Built with the optional <code>browser</code> feature, <code>fresco-browser</code> reads the open web without a third-party browser automation package. It fetches, crawls and indexes with robots-respecting policy, and can drive a provisioned Chromium over CDP for live pages. Fresco provisions its own pinned browser under <code>~/.fresco/browser</code> on an empty profile. It does not point at your everyday Chrome profile, because logged-in sessions would make the agent act as you everywhere. Headless is the default; <code>FRESCO_BROWSER_VISIBLE=true</code> or <code>/browser watch</code> shows the window.</p>
+    </div>
+    <div>
+      <h3>Telegram</h3>
+      <p>The optional <code>telegram</code> feature adds <code>fresco telegram</code> and <code>fresco telegram visual</code>. It has a separate private configuration at <code>$XDG_CONFIG_HOME/fresco/telegram/config.json</code> with owner-only permissions, an approved numeric user list, workspace, optional model override, concurrent jobs (default 4) and job timeout (default 3600 s). An empty approved-user list starts in setup mode: <code>/start</code> and <code>/id</code> reply with the sender's ID, while Fresco controls stay unavailable until an approved user is saved and the bot restarts.</p>
+    </div>
+    <div>
+      <h3>Bundled knowledge</h3>
+      <p>Fresco ships a small curated offline knowledge base compiled into the binary, covering <code>ai</code>, <code>fresco-script</code>, <code>plugins</code>, <code>configuration</code>, <code>architecture</code> and <code>agent-usage</code>. The agent <code>knowledge</code> tool and the shared <code>(fresco/knowledge action argument limit)</code> binding serve the same deterministic topics, list, search and bounded read operations. No workspace, network or environment access is involved.</p>
+    </div>
+    <div>
+      <h3>Narration</h3>
+      <p>Narration is the shared progress grammar across terminal, desktop, Telegram and headless workers. Commands are described rather than echoed, and decisions are one-line events. Keeping narration separate from the action trace prevents a sentence with no action from reading as completed work.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <span class="kicker">Review before granting</span>
+    <p>Desktop control, browser sessions and Telegram approvals can act outside Fresco. Grant the smallest capability set that accomplishes the task, prefer <code>--dry-run</code> and mock backends for testing, and inspect <code>FRESCO_COMPUTER_AUDIT_LOG</code> when debugging behavior.</p>
+  </div>
+</section>

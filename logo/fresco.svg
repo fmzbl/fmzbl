@@ -1,0 +1,19 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Fresco — wooden painter’s palette</title>
+  <defs>
+    <linearGradient id="maple" x2=".4" y2="1">
+      <stop stop-color="#ffe5ab"/><stop offset="1" stop-color="#d98943"/>
+    </linearGradient>
+    <path id="board" fill-rule="evenodd" d="M6 75C6 42 40 10 79 10C104 10 122 25 122 45C122 72 86 63 86 80C86 90 102 91 96 103C90 115 59 118 39 112C18 106 6 94 6 75ZM54 89C58 101 81 92 76 80C71 69 50 78 54 89Z"/>
+  </defs>
+  <use xlink:href="#board" y="4" fill="#8a4725" stroke="#71371e" stroke-width="3"/>
+  <use xlink:href="#board" fill="url(#maple)" stroke="#9d5529" stroke-width="2"/>
+  <path fill="none" stroke="#ab5828" opacity=".43" stroke-width="2" stroke-linecap="round" d="M15 58Q31 51 48 50T108 32M11 78C34 67 53 74 90 54M38 91Q43 89 47 89M36 106C57 99 65 108 85 95M46 38Q69 37 81 29"/>
+  <g stroke-width="2" stroke-linejoin="round">
+    <path fill="#f44d49" stroke="#ba3328" d="M79 32C79 23 91 18 102 25C97 27 101 39 89 40Q79 40 79 32Z"/>
+    <path fill="#ffce30" stroke="#dc8717" d="M48 37Q48 29 64 24C63 31 72 33 67 41C62 49 47 46 48 37Z"/>
+    <path fill="#16b998" stroke="#0a826a" d="M24 60Q22 53 38 44C36 50 46 55 42 62C38 70 26 68 24 60Z"/>
+    <path fill="#4775ed" stroke="#2c4ca8" d="M21 84Q20 76 36 71C34 77 45 82 39 89C33 96 22 92 21 84Z"/>
+    <path fill="#fff" opacity=".7" d="M83 32Q85 24 94 27Q88 28 83 32M52 38Q51 33 60 30L52 38M28 60Q27 55 35 51L28 60M25 85Q24 79 32 78L25 85"/>
+  </g>
+</svg>

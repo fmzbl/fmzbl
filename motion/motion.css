@@ -1,0 +1,65 @@
+@media(prefers-reduced-motion:no-preference){
+ .paths .symbol,.go,.symbol img,.symbol svg,.reach,.options summary:after,.actions a{transition:transform .28s cubic-bezier(.2,.75,.25,1),color .18s,background-color .18s}
+ .paths a:is(:hover,:focus-visible) .symbol{transform:translateY(-4px)}
+ .paths a:is(:hover,:focus-visible) .go{transform:translateX(3px)}
+ .actions a:hover,.reach:hover{transform:translateY(-2px)}
+ .options details[open] p{animation:appear .24s ease-out}
+ @keyframes appear{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}
+ .symbol svg{display:block;height:auto;overflow:visible}
+ .fresco-mark .k1,.fresco-mark .k2,.fresco-mark .k3{transition:transform .46s cubic-bezier(.2,.75,.25,1)}
+ .fresco-mark .k1,.fresco-mark .k2,.fresco-mark .k3{transform-box:fill-box;transform-origin:center}
+ .mosaic-mark .r1,.mosaic-mark .r2,.mosaic-mark .r1-gap,.mosaic-mark .r2-gap{transition:transform .58s cubic-bezier(.2,.75,.25,1),stroke-width .58s cubic-bezier(.2,.75,.25,1),stroke-dashoffset .58s cubic-bezier(.2,.75,.25,1)}
+ .mosaic-mark .r1-gap,.mosaic-mark .r2-gap{stroke-dasharray:1;stroke-dashoffset:1}
+ .mosaic-mark .r1-gap{transform-box:view-box;transform-origin:42.66px 64px}
+ .mosaic-mark .r2-gap{transform-box:view-box;transform-origin:85.34px 64px}
+ .mosaic-mark .r1{transform-box:view-box;transform-origin:42.66px 64px}
+ .mosaic-mark .r2{transform-box:view-box;transform-origin:85.34px 64px}
+ .fresco-link:is(:hover,:focus-visible) .fresco-mark .k1{transform:translate(-5px,-5px)}
+ .fresco-link:is(:hover,:focus-visible) .fresco-mark .k2{transform:scale(1.055);transition-delay:.045s}
+ .fresco-link:is(:hover,:focus-visible) .fresco-mark .k3{transform:translate(5px,5px);transition-delay:.09s}
+ .mosaic-link:is(:hover,:focus-visible) .mosaic-mark .r1,.mosaic-link:is(:hover,:focus-visible) .mosaic-mark .r1-gap{transform:translate(-6.46px,0) rotate(-56deg) scale(.88);stroke-width:14.77}
+ .mosaic-link:is(:hover,:focus-visible) .mosaic-mark .r2,.mosaic-link:is(:hover,:focus-visible) .mosaic-mark .r2-gap{transform:translate(6.46px,0) rotate(-56deg) scale(.88);stroke-width:14.77}
+ .mosaic-link:is(:hover,:focus-visible) .mosaic-mark .r1-gap,.mosaic-link:is(:hover,:focus-visible) .mosaic-mark .r2-gap{stroke-dashoffset:0;transition-delay:0s}
+ .fresco-link.pressed .fresco-mark{animation:symbol-press .34s cubic-bezier(.2,.75,.25,1)}
+ .fresco-link.pressed .fresco-mark .k1{animation:k1-snap .36s cubic-bezier(.2,.75,.25,1)}
+ .fresco-link.pressed .fresco-mark .k2{animation:k2-snap .36s cubic-bezier(.2,.75,.25,1)}
+ .fresco-link.pressed .fresco-mark .k3{animation:k3-snap .36s cubic-bezier(.2,.75,.25,1)}
+ .mosaic-link.pressed .mosaic-mark{animation:symbol-press .34s cubic-bezier(.2,.75,.25,1)}
+ .mosaic-link.pressed .mosaic-mark .r1,.mosaic-link.pressed .mosaic-mark .r1-gap{transform:translate(-6.46px,0) rotate(-56deg) scale(.88);stroke-width:14.77;transition-duration:.34s}
+ .mosaic-link.pressed .mosaic-mark .r2,.mosaic-link.pressed .mosaic-mark .r2-gap{transform:translate(6.46px,0) rotate(-56deg) scale(.88);stroke-width:14.77;transition-duration:.34s}
+ .mosaic-link.pressed .mosaic-mark .r1-gap,.mosaic-link.pressed .mosaic-mark .r2-gap{stroke-dashoffset:0;transition-delay:0s;transition-duration:.34s}
+ @keyframes symbol-press{0%,100%{transform:none}45%{transform:scale(.93)}}
+ @keyframes k1-snap{0%,100%{transform:none}42%{transform:translate(11px,11px)}}
+ @keyframes k2-snap{0%,100%{transform:none}42%{transform:scale(.9) rotate(-4deg)}}
+ @keyframes k3-snap{0%,100%{transform:none}42%{transform:translate(-11px,-11px)}}
+}
+
+/* Separate the crown, disc and bottom turns around the signature. */
+.front{overflow-x:clip}
+.identity{position:relative}
+.identity::before,.identity::after,.story h2::after,.firm .mast::after{
+ content:"";position:absolute;pointer-events:none
+}
+.identity::before{
+ left:calc(50% - 50vw);bottom:18%;width:min(13vw,215px);aspect-ratio:1/1.6;
+ background:radial-gradient(circle at 74% 10%,#212225 0 8%,transparent 8.4%),
+ radial-gradient(circle at 0 60%,var(--coral) 0 44%,transparent 44.4%)
+}
+.identity::after{
+ right:calc(50% - 50vw);top:7%;width:min(12vw,18svh,200px);aspect-ratio:1/2;
+ background:url(assets/turn.svg) center / contain no-repeat
+}
+.story h2{position:relative}
+.story h2::after{
+ top:calc(100% + 42px);left:0;width:clamp(160px,20vw,245px);aspect-ratio:2.2;
+ background:radial-gradient(circle at 86% 30%,var(--coral) 0 10%,transparent 10.4%),url(assets/sweep.svg) left center/65% auto no-repeat
+}
+.firm .mast::after{
+ width:clamp(48px,6vw,96px);aspect-ratio:2;bottom:0;left:45%;background:var(--paper);border-radius:100% 100% 0 0/200% 200% 0 0
+}
+@media(max-width:760px){
+ .identity::before{bottom:45%;width:16vw}
+ .identity::after{top:10%;width:14vw}
+ .story h2::after{top:0;left:auto;right:0;width:64px}
+ .firm .mast::after{left:auto;right:0}
+}
